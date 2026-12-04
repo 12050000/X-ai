@@ -34,13 +34,6 @@
   .chips{display:flex;flex-wrap:wrap;gap:6px}
   .chip{border:0;border-radius:999px;padding:4px 11px;font-size:13px;background:#efebe4;color:var(--ink);white-space:nowrap}
   .chip .n{color:var(--sub);font-size:11px;margin-left:3px}
-  .chip[data-g=period]{background:var(--c-period)}
-  .chip[data-g=scope]{background:var(--c-scope)}
-  .chip[data-g=orient]{background:var(--c-orient)}
-  .chip[data-g=genre]{background:var(--c-genre)}
-  .chip[data-g=platform]{background:var(--c-platform)}
-  .chip[data-g=age]{background:var(--c-age)}
-  .chip[data-g=care]{background:var(--c-care)}
   .filters .chip{background:#f1ede7}
   .filters .chip.on{background:var(--ink);color:#fff}
   .filters .chip.on .n{color:#ccc}
@@ -100,6 +93,15 @@
   .pend .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
   .sec{margin-top:22px;font-size:16px}
   .sec .cnt{color:var(--sub);font-weight:400;font-size:13px;margin-left:4px}
+  .pimg{display:block;width:100%;border:0;padding:0;margin:0 0 10px;background:none;cursor:zoom-in}
+  .pimg img{display:block;width:100%;max-height:340px;object-fit:cover;border-radius:10px;background:#eee}
+  .imgprev{display:block;max-width:100%;max-height:220px;border-radius:10px;margin-bottom:8px}
+  [hidden]{display:none !important}
+  .imgbtns{display:flex;gap:8px;align-items:center}
+  .imgbtns .btn{cursor:pointer}
+  .pend .thumb{display:block;max-width:100%;max-height:200px;border-radius:8px;margin:6px 0;cursor:zoom-in}
+  dialog.zoom{background:transparent;width:auto;max-width:96vw;padding:0;box-shadow:none}
+  dialog.zoom img{display:block;max-width:94vw;max-height:88vh;border-radius:10px}
   .quote{background:#f4f1ec;border-radius:8px;padding:8px 10px;font-size:13px;white-space:pre-wrap;word-break:break-word;margin:6px 0}
   .author{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
   .author summary{cursor:pointer;font-size:14px;color:var(--sub)}
@@ -183,6 +185,14 @@
       <div class="hint">#이나 쉼표로 구분, 최대 5개</div>
       <div class="chips suggest" data-suggest="platform"></div></div>
     <div class="field"><label for="f-body">소개</label><textarea id="f-body" maxlength="1000" required></textarea></div>
+    <div class="field"><span class="lbl">사진 (선택, 1장)</span>
+      <img id="imgPreview" class="imgprev" alt="" hidden>
+      <div class="imgbtns">
+        <label class="btn ghost sm" for="f-image">사진 고르기</label>
+        <input type="file" id="f-image" accept="image/jpeg,image/png,image/webp" hidden>
+        <button type="button" class="btn ghost sm" id="imgRemove" hidden>사진 빼기</button>
+      </div>
+      <div class="hint">자동으로 크기를 줄여서 올려요. 글이 승인되면 함께 공개돼요.</div></div>
     <div class="field"><label for="f-pw">비밀번호</label><input type="password" id="f-pw" minlength="4" required>
       <div class="hint" id="pwHint">글 수정, 남긴 아이디 보기, 글 삭제에 써요. 잊어버리면 셋 다 못 해요</div></div>
     <div class="err" id="writeErr"></div>
@@ -233,6 +243,9 @@
     </div>
   </form>
 </dialog>
+
+<!-- 사진 크게 보기 -->
+<dialog id="zoomDlg" class="zoom"><img id="zoomImg" alt=""></dialog>
 
 <!-- 업데이트 현황 -->
 <dialog id="updDlg">
@@ -315,6 +328,9 @@
       <h2 class="sec">신고<span class="cnt" id="cntRep"></span></h2><div id="repList"></div>
       <h2 class="sec">건의함<span class="cnt" id="cntSug"></span></h2><div id="sugList"></div>
       <h2 class="sec">차단 목록<span class="cnt" id="cntBan"></span></h2><div id="banList"></div>
+      <h2 class="sec">사진 정리</h2>
+      <p class="hint" style="margin:0 0 6px">글 삭제나 거절 때 사진은 자동으로 지워지지만, 창을 닫거나 올리다 만 경우 남는 사진이 생길 수 있어요. 가끔 눌러서 정리해 주세요.</p>
+      <button type="button" class="btn ghost sm" id="orphanBtn">안 쓰는 사진 정리</button> <span class="hint" id="orphanMsg"></span>
       <h2 class="sec">금칙어</h2>
       <p class="hint" style="margin:0 0 6px">글, 닉네임, 태그, 한마디에 들어가도 막지는 않고, 어떤 단어인지 알려준 뒤 관리자 승인 대기로 보내요. 띄어쓰기나 기호를 섞어도 찾아요. 건의함은 신고 내용을 적을 수 있게 걸지 않았어요.</p>
       <div class="chips" id="wordList"></div>
@@ -351,7 +367,7 @@ const UPDATES = [
 
 const DEMO = !SUPABASE_URL || !SUPABASE_KEY;
 const db = DEMO ? null : supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-const COLS = "id,created_at,edited_at,nickname,body,period,until,scope,age,care,orient,genres,platforms";
+const COLS = "id,created_at,edited_at,nickname,body,period,until,scope,age,care,orient,genres,platforms,image_path";
 
 // 직접 등록하는 태그 묶음 (글에서 모아서 필터를 만듦)
 const FREE = { genre: { field: "genres", max: 10 }, platform: { field: "platforms", max: 5 } };
@@ -416,7 +432,63 @@ function demoWords(...texts) {
   return demo.words.filter(w => norm(w) && t.includes(norm(w))).sort();
 }
 
+/* ── 사진 ── */
+const BUCKET = "post-images";
+const demoImages = new Map();   // 미리보기 모드용
+function imageUrl(path) {
+  if (!path) return "";
+  if (DEMO) return demoImages.get(path) || "";
+  return `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${encodeURIComponent(path)}`;
+}
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID()
+  : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)));
+
+// 긴 변 1280px, webp(안 되면 jpg)로 줄여서 3MB 아래로
+async function compressImage(file) {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error("jpg, png, webp 사진만 올릴 수 있어요");
+  if (file.size > 20 * 1024 * 1024) throw new Error("사진이 너무 커요 (20MB까지)");
+  const img = await new Promise((ok, no) => {
+    const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("사진을 열 수 없어요"));
+    i.src = URL.createObjectURL(file);
+  });
+  const scale = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.naturalWidth * scale); c.height = Math.round(img.naturalHeight * scale);
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  URL.revokeObjectURL(img.src);
+  const toBlob = (type, q) => new Promise(ok => c.toBlob(ok, type, q));
+  for (const q of [0.82, 0.7, 0.55]) {
+    let b = await toBlob("image/webp", q);
+    if (!b || b.type !== "image/webp") b = await toBlob("image/jpeg", q);
+    if (b && b.size <= 3 * 1024 * 1024) return { blob: b, ext: b.type === "image/webp" ? "webp" : "jpg" };
+  }
+  throw new Error("사진을 충분히 줄이지 못했어요. 다른 사진으로 해주세요");
+}
+
 const api = {
+  async uploadImage(blob, ext) {
+    const path = `${uuid()}.${ext}`;
+    if (DEMO) { demoImages.set(path, URL.createObjectURL(blob)); return path; }
+    const { error } = await db.storage.from(BUCKET).upload(path, blob, { contentType: blob.type, upsert: false });
+    if (error) throw new Error("사진 올리기 실패: " + error.message);
+    return path;
+  },
+  async removeImage(path) {
+    if (!path) return;
+    if (DEMO) { demoImages.delete(path); return; }
+    try { await db.storage.from(BUCKET).remove([path]); } catch {}
+  },
+  async adminOrphans(pw) {
+    if (DEMO) {
+      const used = new Set(demo.posts.map(p => p.image_path).filter(Boolean));
+      return [...demoImages.keys()].filter(k => !used.has(k));
+    }
+    const { data, error } = await db.rpc("admin_orphan_images", { p_admin: pw });
+    if (error) throw error;
+    return data.ok ? data.names : null;
+  },
   async load() {
     if (DEMO) {
       const c = new Map();
@@ -434,13 +506,13 @@ const api = {
   async createPost(x) {
     if (DEMO) {
       const flagged = demoWords(x.nickname, x.body, x.genres, x.platforms);
-      const { password, handle, ...rest } = x;
-      demo.posts.unshift({ ...rest, author_handle: handle, approved: false, flagged, id: ++demoSeq, created_at: new Date().toISOString(), edited_at: null, pw: password });
+      const { password, handle, image, ...rest } = x;
+      demo.posts.unshift({ ...rest, image_path: image || null, author_handle: handle, approved: false, flagged, id: ++demoSeq, created_at: new Date().toISOString(), edited_at: null, pw: password });
       return flagged;
     }
     const { data, error } = await db.rpc("create_post", {
       p_handle: x.handle, p_nickname: x.nickname, p_body: x.body, p_period: x.period, p_until: x.until, p_scope: x.scope, p_age: x.age, p_care: x.care,
-      p_orient: x.orient, p_genres: x.genres, p_platforms: x.platforms, p_password: x.password,
+      p_orient: x.orient, p_genres: x.genres, p_platforms: x.platforms, p_password: x.password, p_image: x.image || null,
     });
     if (error) throw error;
     return data.flagged || [];
@@ -450,16 +522,18 @@ const api = {
       const p = demo.posts.find(p => p.id === id);
       if (!p || p.pw !== x.password) return null;
       const flagged = demoWords(x.nickname, x.body, x.genres, x.platforms);
-      const { password, handle, ...rest } = x;
-      Object.assign(p, rest, { flagged, edited_at: new Date().toISOString(), approved: false, cleared: false }); return flagged;
+      const { password, handle, image, ...rest } = x;
+      const old_image = p.image_path && p.image_path !== (image || null) ? p.image_path : null;
+      Object.assign(p, rest, { image_path: image || null, flagged, edited_at: new Date().toISOString(), approved: false, cleared: false });
+      return { flagged, old_image };
     }
     const { data, error } = await db.rpc("update_post", {
       p_id: id, p_password: x.password,
       p_nickname: x.nickname, p_body: x.body, p_period: x.period, p_until: x.until, p_scope: x.scope, p_age: x.age, p_care: x.care,
-      p_orient: x.orient, p_genres: x.genres, p_platforms: x.platforms,
+      p_orient: x.orient, p_genres: x.genres, p_platforms: x.platforms, p_image: x.image || null,
     });
     if (error) throw error;
-    return data.ok ? (data.flagged || []) : null;
+    return data.ok ? { flagged: data.flagged || [], old_image: data.old_image || null } : null;
   },
   async deletePost(id, pw) {
     if (DEMO) {
@@ -534,7 +608,7 @@ const api = {
     if (DEMO) {
       const p = demo.posts.find(p => p.id === id);
       if (!p.cleared) p.hidden = true;
-      demo.reports.push({ id: ++demoSeq, kind: "post", target: id, snapshot: { nickname: p.nickname, author_handle: p.author_handle, body: p.body, cleared: !!p.cleared }, reason, created_at: new Date().toISOString(), can_ban: true });
+      demo.reports.push({ id: ++demoSeq, kind: "post", target: id, snapshot: { nickname: p.nickname, author_handle: p.author_handle, body: p.body, cleared: !!p.cleared, image_path: p.image_path || null }, reason, created_at: new Date().toISOString(), can_ban: true });
       return;
     }
     const { error } = await db.rpc("report_post", { p_post_id: id, p_reason: reason });
@@ -660,6 +734,7 @@ function render() {
     return `<article class="post">
       <div class="phead"><span class="nick">${esc(p.nickname)}</span><span class="date">${fmtDate(p.created_at)}${p.edited_at ? " · 수정됨" : ""}</span></div>
       <div class="body">${esc(p.body)}</div>
+      ${p.image_path ? `<button class="pimg" data-zoom="${esc(imageUrl(p.image_path))}"><img src="${esc(imageUrl(p.image_path))}" alt="" loading="lazy"></button>` : ""}
       <div class="chips">${tags}</div>
       <div class="pact">
         <button class="reply" data-cmt="${p.id}">내 아이디 남기기${c ? ` · <b>${c}</b>` : ""}${fresh ? `<span class="newdot">새 ${fresh}</span>` : ""}</button>
@@ -710,7 +785,7 @@ function renderSuggest(g) {
   const keys = [...name.keys()].filter(k => !picked.has(k)).sort((a, b) => n.get(b) - n.get(a)).slice(0, 30);
   document.querySelector(`[data-suggest=${g}]`).innerHTML = keys.length
     ? `<span class="hint">이미 있는 태그 (누르면 추가)</span>` +
-      keys.map(k => `<button type="button" class="chip" data-add="${esc(name.get(k))}" style="background:var(--c-${g})">#${esc(name.get(k))}</button>`).join("")
+      keys.map(k => `<button type="button" class="chip" data-add="${esc(name.get(k))}">#${esc(name.get(k))}</button>`).join("")
     : "";
 }
 
@@ -720,6 +795,28 @@ function syncUntil() {
   $("#f-until").required = on;
 }
 document.querySelectorAll("[name=period]").forEach(r => r.addEventListener("change", syncUntil));
+
+// 글쓰기 창의 사진 상태: imgOld = 원래 붙어 있던 사진, imgNew = 새로 고른 사진, imgCleared = 사진 빼기
+let imgOld = null, imgNew = null, imgCleared = false;
+function renderImg() {
+  const src = imgNew ? imgNew.url : (imgOld && !imgCleared ? imageUrl(imgOld) : "");
+  $("#imgPreview").hidden = !src; if (src) $("#imgPreview").src = src;
+  $("#imgRemove").hidden = !src;
+}
+$("#f-image").addEventListener("change", async e => {
+  const file = e.target.files[0]; if (!file) return;
+  $("#writeErr").textContent = "";
+  try {
+    const r = await compressImage(file);
+    if (imgNew) URL.revokeObjectURL(imgNew.url);
+    imgNew = { ...r, url: URL.createObjectURL(r.blob) }; imgCleared = false; renderImg();
+  } catch (err) { $("#writeErr").textContent = err.message; }
+  e.target.value = "";
+});
+$("#imgRemove").addEventListener("click", () => {
+  if (imgNew) { URL.revokeObjectURL(imgNew.url); imgNew = null; } else imgCleared = true;
+  renderImg();
+});
 
 function openWrite(post) {
   const f = $("#writeForm");
@@ -733,6 +830,7 @@ function openWrite(post) {
   $("#writeSubmit").textContent = post ? "수정하기" : "올리기";
   $("#pwHint").textContent = post ? "글 쓸 때 정한 비밀번호를 넣어주세요"
                                   : "글 수정, 남긴 아이디 보기, 글 삭제에 써요. 잊어버리면 셋 다 못 해요";
+  imgOld = post?.image_path || null; imgNew = null; imgCleared = false; $("#f-image").value = ""; renderImg();
   if (post) {
     $("#f-nick").value = post.nickname;
     $("#f-body").value = post.body;
@@ -763,6 +861,10 @@ document.addEventListener("click", async e => {
     inp.value = (inp.value.trim() ? inp.value.trim() + " " : "") + "#" + add.dataset.add;
     renderSuggest(g); return;
   }
+
+  const zoom = t.closest("[data-zoom]");
+  if (zoom) { $("#zoomImg").src = zoom.dataset.zoom; $("#zoomDlg").showModal(); return; }
+  if (t.closest("#zoomDlg")) { $("#zoomDlg").close(); return; }
 
   const chip = t.closest(".chip[data-g]");
   if (chip) { toggle(chip.dataset.g, chip.dataset.v); if (!chip.closest(".filters")) scrollTo({ top: 0, behavior: "smooth" }); return; }
@@ -830,19 +932,25 @@ $("#writeForm").addEventListener("submit", async e => {
     if (!HANDLE_RE.test(post.handle)) { $("#writeErr").textContent = "X 아이디는 영문, 숫자, _ 만 15자까지"; return; }
   }
   $("#writeSubmit").disabled = true;
+  let uploaded = null;
   try {
+    if (imgNew) { $("#writeSubmit").textContent = "사진 올리는 중…"; uploaded = await api.uploadImage(imgNew.blob, imgNew.ext); }
+    post.image = uploaded || (imgCleared ? null : imgOld);
     let flagged;
     if (editingId) {
-      flagged = await api.updatePost(editingId, post);
-      if (!flagged) { $("#writeErr").textContent = "비밀번호가 맞지 않아요"; return; }
+      const r = await api.updatePost(editingId, post);
+      if (!r) { await api.removeImage(uploaded); $("#writeErr").textContent = "비밀번호가 맞지 않아요"; return; }
+      flagged = r.flagged;
+      await api.removeImage(r.old_image);   // 바뀌거나 뺀 예전 사진 지우기
     } else {
       flagged = await api.createPost(post);
     }
+    uploaded = null;
     if (flagged.length) notice(`금칙어(${flagged.join(", ")})가 있어서 관리자 승인 후 글이 올라갑니다`, true);
     else notice(editingId ? "수정됐어요. 관리자가 다시 승인하면 올라가요." : "글이 접수됐어요! 관리자가 승인하면 올라가요.");
     $("#writeDlg").close(); await load();
-  } catch (err) { $("#writeErr").textContent = err.message; }
-  finally { $("#writeSubmit").disabled = false; }
+  } catch (err) { await api.removeImage(uploaded); $("#writeErr").textContent = err.message; }
+  finally { $("#writeSubmit").disabled = false; $("#writeSubmit").textContent = editingId ? "수정하기" : "올리기"; }
 });
 
 $("#cmtForm").addEventListener("submit", async e => {
@@ -878,6 +986,7 @@ $("#delForm").addEventListener("submit", async e => {
   e.preventDefault();
   try {
     if (!await api.deletePost(curPost.id, $("#d-pw").value)) { $("#delErr").textContent = "비밀번호가 맞지 않아요"; return; }
+    await api.removeImage(curPost.image_path);
     seen.drop(curPost.id);
     $("#delDlg").close(); await load();
   } catch (err) { $("#delErr").textContent = err.message; }
@@ -924,8 +1033,10 @@ function confirmTwice(key, msg) {
 }
 const cnt = n => n ? `${n}` : "";
 
+let lastDash = null;
 async function loadAdmin() {
   const d = await api.adminDashboard(adminPw);
+  lastDash = d;
   if (!d) { adminPw = null; $("#adminErr").textContent = "관리자 비밀번호가 맞지 않아요"; $("#adminBody").hidden = true; return; }
   $("#adminErr").textContent = "";
   $("#adminBody").hidden = false;
@@ -937,6 +1048,7 @@ async function loadAdmin() {
       <div class="meta">${fmtDate(p.created_at)}${p.edited_at ? " · 수정됨" : ""} · ${[periodLabel(p), ...p.scope, showTag("age", p.age), showTag("care", p.care), ...p.orient, ...p.platforms.map(t => "#" + t), ...p.genres.map(t => "#" + t)].map(esc).join(" ")}</div>
       ${p.flagged?.length ? `<div class="meta" style="color:var(--new)">금칙어: ${p.flagged.map(esc).join(", ")}</div>` : ""}
       <div class="body" style="margin:4px 0">${esc(p.body)}</div>
+      ${p.image_path ? `<img class="thumb" src="${esc(imageUrl(p.image_path))}" data-zoom="${esc(imageUrl(p.image_path))}" alt="">` : ""}
       <div class="acts">
         <button class="btn ghost sm" data-reject="${p.id}">거절</button>
         <button class="btn sm" data-approve="${p.id}">승인</button>
@@ -957,7 +1069,7 @@ async function loadAdmin() {
   $("#repList").innerHTML = d.reports.length ? d.reports.map(r => {
     const s = r.snapshot;
     const what = r.kind === "post"
-      ? `<b>글</b> · ${esc(s.nickname)} <a href="https://x.com/${encodeURIComponent(s.author_handle)}" target="_blank" rel="noopener" style="color:var(--accent)">@${esc(s.author_handle)}</a><div class="quote">${esc(s.body)}</div>`
+      ? `<b>글</b> · ${esc(s.nickname)} <a href="https://x.com/${encodeURIComponent(s.author_handle)}" target="_blank" rel="noopener" style="color:var(--accent)">@${esc(s.author_handle)}</a><div class="quote">${esc(s.body)}</div>${s.image_path ? `<img class="thumb" src="${esc(imageUrl(s.image_path))}" data-zoom="${esc(imageUrl(s.image_path))}" alt="">` : ""}`
       : `<b>남긴 아이디</b> · <a href="https://x.com/${encodeURIComponent(s.handle)}" target="_blank" rel="noopener" style="color:var(--accent)">@${esc(s.handle)}</a>${s.message ? `<div class="quote">${esc(s.message)}</div>` : ""}`;
     return `<div class="pend">${what}
       <div class="meta">${fmtDate(r.created_at)} · 이유: ${esc(r.reason || "없음")}</div>
@@ -993,14 +1105,32 @@ $("#adminBody").addEventListener("click", async e => {
     if (ds.cok) await api.adminComment(adminPw, Number(ds.cok), true);
     else if (ds.cno) { if (!confirmTwice("cn" + ds.cno, "거절하면 남긴 아이디가 지워져요. 한 번 더 누르면 거절돼요")) return; await api.adminComment(adminPw, Number(ds.cno), false); }
     else if (ds.approve) await api.adminApprove(adminPw, Number(ds.approve));
-    else if (ds.reject) { if (!confirmTwice("rj" + ds.reject, "거절하면 글이 지워져요. 한 번 더 누르면 거절돼요")) return; await api.deletePost(Number(ds.reject), adminPw); }
+    else if (ds.reject) {
+      if (!confirmTwice("rj" + ds.reject, "거절하면 글과 사진이 지워져요. 한 번 더 누르면 거절돼요")) return;
+      const p = lastDash?.pending.find(x => x.id === Number(ds.reject));
+      if (await api.deletePost(Number(ds.reject), adminPw)) await api.removeImage(p?.image_path);
+    }
     else if (ds.dismiss) await api.resolveReport(adminPw, Number(ds.dismiss), false);
-    else if (ds.ban) { if (!confirmTwice("ban" + ds.ban, "내용을 지우고 그 사람을 차단해요. 한 번 더 누르면 실행돼요")) return; await api.resolveReport(adminPw, Number(ds.ban), true); }
+    else if (ds.ban) {
+      if (!confirmTwice("ban" + ds.ban, "내용을 지우고 그 사람을 차단해요. 한 번 더 누르면 실행돼요")) return;
+      const r = lastDash?.reports.find(x => x.id === Number(ds.ban));
+      if (await api.resolveReport(adminPw, Number(ds.ban), true)) await api.removeImage(r?.snapshot?.image_path);
+    }
     else if (ds.sdel) await api.adminDeleteSuggestion(adminPw, Number(ds.sdel));
     else if (ds.unban) await api.unban(adminPw, Number(ds.unban));
     else if (ds.word) { if (!confirmTwice("w" + ds.word, `"${ds.word}" 를 금칙어에서 빼요. 한 번 더 누르면 빠져요`)) return; await api.deleteWord(adminPw, ds.word); }
     await loadAdmin(); await load();
   } catch (err) { $("#adminErr").textContent = err.message; }
+});
+$("#orphanBtn").addEventListener("click", async () => {
+  if (!adminPw) return;
+  $("#orphanMsg").textContent = "확인 중…";
+  try {
+    const names = await api.adminOrphans(adminPw);
+    if (!names) { $("#orphanMsg").textContent = "관리자 비밀번호를 다시 확인해주세요"; return; }
+    for (const n of names) await api.removeImage(n);
+    $("#orphanMsg").textContent = names.length ? `${names.length}장 정리했어요` : "정리할 사진이 없어요";
+  } catch (err) { $("#orphanMsg").textContent = err.message; }
 });
 $("#wordForm").addEventListener("submit", async e => {
   e.preventDefault();
