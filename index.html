@@ -37,6 +37,7 @@
   .filters .chip{background:#f1ede7}
   .filters .chip.on{background:var(--ink);color:#fff}
   .filters .chip.on .n{color:#ccc}
+  .filters .chip.more{background:transparent;border:1px dashed var(--line);color:var(--sub)}
   .bar{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--sub);margin-bottom:10px}
   .linkbtn{border:0;background:none;color:var(--accent);font-size:13px;padding:0}
 
@@ -111,6 +112,10 @@
   .pager button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
   .pager button:disabled{opacity:.35;cursor:default}
   .pager .gap{color:var(--sub);padding:0 2px}
+  .maint{text-align:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:36px 20px;margin:10px 0 20px}
+  .maint .maint-ico{font-size:34px;margin-bottom:8px}
+  .maint b{display:block;font-size:18px;margin-bottom:6px}
+  .maint p{margin:0 0 14px;color:var(--sub);font-size:14px;white-space:pre-wrap}
   .quote{background:#f4f1ec;border-radius:8px;padding:8px 10px;font-size:13px;white-space:pre-wrap;word-break:break-word;margin:6px 0}
   .author{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
   .author summary{cursor:pointer;font-size:14px;color:var(--sub)}
@@ -139,11 +144,20 @@
   <div class="demo" id="demoNote" hidden>미리보기 모드예요. 글이 저장되지 않아요. (예시 글 비번: 1234, 관리자 비번: admin)</div>
   <div class="notice" id="notice" hidden></div>
 
+  <div class="maint" id="maint" hidden>
+    <div class="maint-ico">🛠</div>
+    <b id="maintTitle">사이트 수정 중이에요</b>
+    <p id="maintMsg">2~3분 후에 새로고침해 주세요.</p>
+    <button type="button" class="btn sm" id="maintReload">새로고침</button>
+  </div>
+
+  <main id="mainArea">
   <input class="search" id="q" type="search" placeholder="닉네임, 소개글, 태그 검색">
   <div class="filters" id="filters"></div>
   <div class="bar"><span id="count"></span><button class="linkbtn" id="clear" hidden>필터 초기화</button></div>
   <div id="list"></div>
   <nav class="pager" id="pager"></nav>
+  </main>
   <footer><button class="linkbtn" id="openSuggest">건의함</button><span style="color:var(--line);margin:0 10px">|</span><button class="linkbtn" id="openAdmin" style="color:var(--sub)">관리</button></footer>
 </div>
 
@@ -284,6 +298,7 @@
       <li>비밀번호는 꼭 기억해 주세요! 글 수정과 삭제, 남긴 아이디 확인에 모두 쓰입니다. 비밀번호는 암호화되어 저장되므로 관리자도 알 수 없습니다.</li>
       <li>비밀번호를 잊으셨다면 <b>건의함</b>에 글 닉네임과 함께 삭제를 요청해 주세요. 확인 후 대신 삭제해 드립니다.</li>
       <li>글은 관리자 승인 후 게시되며, 수정한 글도 다시 승인을 거칩니다.</li>
+      <li>AI 채팅 계정이라면 모든 글을 승인합니다.</li>
       <li><b>한정</b>으로 올린 글은 마감일이 지나면 자동으로 내려갑니다.</li>
       <li>글을 삭제하면 남겨진 아이디도 함께 삭제됩니다.</li>
     </ol>
@@ -333,6 +348,12 @@
     </form>
     <div class="err" id="adminErr"></div>
     <div id="adminBody" hidden>
+      <h2 class="sec" style="margin-top:6px">사이트 수정 모드 <span class="cnt" id="maintState"></span></h2>
+      <p class="hint" style="margin:0 0 6px">켜면 방문자에게 글 목록 대신 "사이트 수정 중이에요" 안내만 보여요. 관리 화면은 그대로 쓸 수 있어요.</p>
+      <form class="inline" id="maintForm" style="margin-top:0">
+        <input type="text" id="maint-msg" maxlength="200" placeholder="안내 문구 (비우면: 2~3분 후에 새로고침해 주세요.)">
+        <button class="btn sm" type="submit" id="maintBtn">켜기</button>
+      </form>
       <h2 class="sec">승인 대기<span class="cnt" id="cntPend"></span></h2><div id="pendList"></div>
       <h2 class="sec">승인 대기 한마디<span class="cnt" id="cntPc"></span></h2><div id="pcList"></div>
       <h2 class="sec">신고<span class="cnt" id="cntRep"></span></h2><div id="repList"></div>
@@ -411,6 +432,8 @@ let counts = new Map();           // post_id → 남긴 사람 수
 const filters = { period: new Set(), scope: new Set(), age: new Set(), care: new Set(), orient: new Set(), genre: new Set(), platform: new Set() };
 let query = "";
 const PER_PAGE = 10;
+const MORE_LIMIT = 10;
+const expanded = { genre: false, platform: false };
 let page = 1;
 let curPost = null;               // 지금 열린 창의 대상 글
 let editingId = null;             // 수정 중인 글 id (없으면 새 글)
@@ -516,6 +539,18 @@ const api = {
     if (!path) return;
     if (DEMO) { demoImages.delete(path); return; }
     try { await db.storage.from(BUCKET).remove([path]); } catch {}
+  },
+  async status() {
+    if (DEMO) return { maintenance: !!demo.maintenance, message: demo.maintMsg || "" };
+    const { data, error } = await db.from("site_status").select("maintenance,message").eq("id", 1).maybeSingle();
+    if (error) return null;   // 수정 모드 SQL을 아직 안 돌렸으면 그냥 무시
+    return data;
+  },
+  async setMaintenance(pw, on, msg) {
+    if (DEMO) { demo.maintenance = on; demo.maintMsg = msg; return true; }
+    const { data, error } = await db.rpc("admin_set_maintenance", { p_admin: pw, p_on: on, p_message: msg });
+    if (error) throw error;
+    return data === true;
   },
   async mergeTag(pw, kind, from, to) {
     if (DEMO) {
@@ -735,10 +770,33 @@ const api = {
   },
 };
 
-async function load() {
-  try { ({ posts, counts } = await api.load()); render(); }
-  catch (err) { $("#list").innerHTML = `<div class="empty">불러오기 실패: ${esc(err.message)}</div>`; }
+// 오류를 사람이 읽을 수 있는 말로. 알 수 없는 오류는 전부 "사이트 수정 중" 안내로 통일
+const MAINT_MSG = "사이트 수정 중이에요. 2~3분 후에 다시 시도해 주세요.";
+function errMsg(err) {
+  const m = (err && (err.message || err.error_description || err.msg)) || (typeof err === "string" ? err : "");
+  if (!m || /object Object|Failed to fetch|NetworkError|Load failed|permission denied|does not exist|schema cache|function .* not|JWT|fetch/i.test(m)) return MAINT_MSG;
+  return m;
 }
+
+function showMaint(title, msg) {
+  $("#maintTitle").textContent = title;
+  $("#maintMsg").textContent = msg || "2~3분 후에 새로고침해 주세요.";
+  $("#maint").hidden = false; $("#mainArea").hidden = true; $("#openWrite").hidden = true;
+}
+function hideMaint() { $("#maint").hidden = true; $("#mainArea").hidden = false; $("#openWrite").hidden = false; }
+
+async function load() {
+  let st = null;
+  try { st = await api.status(); } catch {}
+  if (st?.maintenance) { showMaint("사이트 수정 중이에요", st.message); return; }
+  try { ({ posts, counts } = await api.load()); hideMaint(); render(); }
+  catch (err) {
+    console.error(err);
+    showMaint("사이트 수정 중이에요", "2~3분 후에 새로고침해 주세요.");
+  }
+}
+$("#maintReload").addEventListener("click", () => location.reload());
+window.addEventListener("unhandledrejection", e => { console.error(e.reason); e.preventDefault(); notice(MAINT_MSG, true); });
 
 /* ── 필터 ── */
 function matches(p, skip) {
@@ -791,10 +849,19 @@ function render() {
     pool.forEach(p => new Set(tagsOf(p, G.key)).forEach(t => n.set(t, (n.get(t) || 0) + 1)));
     const vals = G.fixed || [...new Set([...n.keys(), ...filters[G.key]])].sort((a, b) => (n.get(b) || 0) - (n.get(a) || 0));
     if (!vals.length) return "";
-    const chips = vals.map(v => {
+    // 장르·플랫폼은 많이 쓰인 순으로 10개만, 나머지는 더보기 (고른 태그는 항상 보이게)
+    let showVals = vals, moreBtn = "";
+    if (FREE[G.key] && vals.length > MORE_LIMIT) {
+      if (expanded[G.key]) moreBtn = `<button class="chip more" data-more="${G.key}">접기</button>`;
+      else {
+        showVals = vals.filter((v, i) => i < MORE_LIMIT || filters[G.key].has(v));
+        moreBtn = `<button class="chip more" data-more="${G.key}">+${vals.length - showVals.length} 더보기</button>`;
+      }
+    }
+    const chips = showVals.map(v => {
       const label = FREE[G.key] ? "#" + (names[G.key].get(v) || v) : showTag(G.key, v);
       return `<button class="chip ${filters[G.key].has(v) ? "on" : ""}" data-g="${G.key}" data-v="${esc(v)}">${esc(label)}<span class="n">${n.get(v) || 0}</span></button>`;
-    }).join("");
+    }).join("") + moreBtn;
     return `<div class="frow"><div class="flabel">${G.label}</div><div class="chips">${chips}</div></div>`;
   }).join("");
 
@@ -894,7 +961,7 @@ $("#f-image").addEventListener("change", async e => {
     const r = await compressImage(file);
     if (imgNew) URL.revokeObjectURL(imgNew.url);
     imgNew = { ...r, url: URL.createObjectURL(r.blob) }; imgCleared = false; renderImg();
-  } catch (err) { $("#writeErr").textContent = err.message; }
+  } catch (err) { $("#writeErr").textContent = errMsg(err); }
   e.target.value = "";
 });
 $("#imgRemove").addEventListener("click", () => {
@@ -950,6 +1017,9 @@ document.addEventListener("click", async e => {
   if (zoom) { $("#zoomImg").src = zoom.dataset.zoom; $("#zoomDlg").showModal(); return; }
   if (t.closest("#zoomDlg")) { $("#zoomDlg").close(); return; }
 
+  const more = t.closest("[data-more]");
+  if (more) { expanded[more.dataset.more] = !expanded[more.dataset.more]; render(); return; }
+
   const chip = t.closest(".chip[data-g]");
   if (chip) { toggle(chip.dataset.g, chip.dataset.v); if (!chip.closest(".filters")) scrollTo({ top: 0, behavior: "smooth" }); return; }
 
@@ -984,7 +1054,7 @@ document.addEventListener("click", async e => {
         ({ posts, counts } = await api.load());
         showComments(list, true);
       }
-    } catch (err) { $("#authorErr").textContent = err.message; cdel.disabled = false; }
+    } catch (err) { $("#authorErr").textContent = errMsg(err); cdel.disabled = false; }
     return;
   }
 
@@ -1033,7 +1103,7 @@ $("#writeForm").addEventListener("submit", async e => {
     if (flagged.length) notice(`금칙어(${flagged.join(", ")})가 있어서 관리자 승인 후 글이 올라갑니다`, true);
     else notice(editingId ? "수정됐어요. 관리자가 다시 승인하면 올라가요." : "글이 접수됐어요! 관리자가 승인하면 올라가요.");
     $("#writeDlg").close(); await load();
-  } catch (err) { await api.removeImage(uploaded); $("#writeErr").textContent = err.message; }
+  } catch (err) { await api.removeImage(uploaded); $("#writeErr").textContent = errMsg(err); }
   finally { $("#writeSubmit").disabled = false; $("#writeSubmit").textContent = editingId ? "수정하기" : "올리기"; }
 });
 
@@ -1049,7 +1119,7 @@ $("#cmtForm").addEventListener("submit", async e => {
     if (flagged.length) $("#cmtErr").textContent = `금칙어(${flagged.join(", ")})가 있어서 관리자 승인 후 글쓴이에게 전달됩니다`;
     else $("#cmtOk").textContent = "남겼어요! 글쓴이가 확인하면 찾아올 거예요";
     load();
-  } catch (err) { $("#cmtErr").textContent = err.message; }
+  } catch (err) { $("#cmtErr").textContent = errMsg(err); }
   finally { $("#cmtSubmit").disabled = false; }
 });
 
@@ -1063,7 +1133,7 @@ $("#openForm").addEventListener("submit", async e => {
     authorPw = pw;
     ({ posts, counts } = await api.load());
     showComments(list, false);
-  } catch (err) { $("#authorErr").textContent = err.message; }
+  } catch (err) { $("#authorErr").textContent = errMsg(err); }
 });
 
 $("#delForm").addEventListener("submit", async e => {
@@ -1073,7 +1143,7 @@ $("#delForm").addEventListener("submit", async e => {
     await api.removeImage(curPost.image_path);
     seen.drop(curPost.id);
     $("#delDlg").close(); await load();
-  } catch (err) { $("#delErr").textContent = err.message; }
+  } catch (err) { $("#delErr").textContent = errMsg(err); }
 });
 
 function notice(msg, warn) {
@@ -1103,7 +1173,7 @@ $("#repForm").addEventListener("submit", async e => {
     $("#repOk").textContent = "신고했어요. 관리자가 확인할게요";
     if (reportTarget.kind === "post") await load();
     else { const list = await api.getComments(curPost.id, authorPw) || []; ({ posts, counts } = await api.load()); showComments(list, true); }
-  } catch (err) { $("#repErr").textContent = err.message; $("#repSubmit").disabled = false; }
+  } catch (err) { $("#repErr").textContent = errMsg(err); $("#repSubmit").disabled = false; }
 });
 
 /* ── 관리자 ── */
@@ -1177,6 +1247,12 @@ async function loadAdmin() {
       <div style="flex:1;min-width:0"><div style="font-size:14px">${esc(b.note || "차단됨")}</div><div class="hint" style="margin:0">${fmtDate(b.created_at)}</div></div>
       <button class="btn ghost sm" data-unban="${b.id}">해제</button></div>`).join("") : `<p class="hint">차단한 사람이 없어요</p>`;
 
+  const st = await api.status();
+  const on = !!st?.maintenance;
+  $("#maintState").textContent = st ? (on ? "· 켜짐" : "· 꺼짐") : "· SQL 필요";
+  $("#maintBtn").textContent = on ? "끄기" : "켜기";
+  $("#maintBtn").dataset.on = on ? "1" : "";
+  if (on && !$("#maint-msg").value) $("#maint-msg").value = st.message || "";
   renderMergeTags();
   const aliases = await api.tagAliases(adminPw);
   $("#aliasList").innerHTML = aliases.length
@@ -1192,7 +1268,7 @@ $("#adminBody").addEventListener("click", async e => {
   if (um) {
     const [kind, key] = um.dataset.unmerge.split("|");
     if (!confirmTwice("um" + um.dataset.unmerge, "합친 기록을 풀어요. 한 번 더 누르면 풀려요", $("#mergeMsg"))) return;
-    try { await api.unmergeTag(adminPw, kind, key); await loadAdmin(); } catch (err) { $("#adminErr").textContent = err.message; }
+    try { await api.unmergeTag(adminPw, kind, key); await loadAdmin(); } catch (err) { $("#adminErr").textContent = errMsg(err); }
     return;
   }
   const b = e.target.closest("button[data-cok],button[data-cno],button[data-approve],button[data-reject],button[data-dismiss],button[data-ban],button[data-sdel],button[data-unban],button[data-word]");
@@ -1217,8 +1293,19 @@ $("#adminBody").addEventListener("click", async e => {
     else if (ds.unban) await api.unban(adminPw, Number(ds.unban));
     else if (ds.word) { if (!confirmTwice("w" + ds.word, `"${ds.word}" 를 금칙어에서 빼요. 한 번 더 누르면 빠져요`, $("#wordMsg"))) return; await api.deleteWord(adminPw, ds.word); }
     await loadAdmin(); await load();
-  } catch (err) { $("#adminErr").textContent = err.message; }
+  } catch (err) { $("#adminErr").textContent = errMsg(err); }
 });
+$("#maintForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!adminPw) return;
+  const turnOn = !$("#maintBtn").dataset.on;
+  try {
+    if (!await api.setMaintenance(adminPw, turnOn, $("#maint-msg").value.trim())) { $("#adminErr").textContent = "관리자 비밀번호를 다시 확인해주세요"; return; }
+    if (!turnOn) $("#maint-msg").value = "";
+    await loadAdmin(); await load();
+  } catch (err) { $("#adminErr").textContent = errMsg(err); }
+});
+
 function renderMergeTags() {
   const { name } = tagStats($("#m-kind").value);
   $("#m-tags").innerHTML = [...name.values()].sort().map(t => `<option value="${esc(t)}">`).join("");
@@ -1235,7 +1322,7 @@ $("#mergeForm").addEventListener("submit", async e => {
     $("#mergeMsg").textContent = `합쳤어요! 글 ${n}개가 바뀌었어요`;
     $("#m-from").value = ""; $("#m-to").value = "";
     await load(); await loadAdmin();
-  } catch (err) { $("#mergeMsg").textContent = err.message; }
+  } catch (err) { $("#mergeMsg").textContent = errMsg(err); }
 });
 $("#orphanBtn").addEventListener("click", async () => {
   if (!adminPw) return;
@@ -1245,13 +1332,13 @@ $("#orphanBtn").addEventListener("click", async () => {
     if (!names) { $("#orphanMsg").textContent = "관리자 비밀번호를 다시 확인해주세요"; return; }
     for (const n of names) await api.removeImage(n);
     $("#orphanMsg").textContent = names.length ? `${names.length}장 정리했어요` : "정리할 사진이 없어요";
-  } catch (err) { $("#orphanMsg").textContent = err.message; }
+  } catch (err) { $("#orphanMsg").textContent = errMsg(err); }
 });
 $("#wordForm").addEventListener("submit", async e => {
   e.preventDefault();
   const w = $("#word-in").value.trim(); if (!w || !adminPw) return;
   try { await api.addWord(adminPw, w); $("#word-in").value = ""; await loadAdmin(); }
-  catch (err) { $("#adminErr").textContent = err.message; }
+  catch (err) { $("#adminErr").textContent = errMsg(err); }
 });
 $("#openAdmin").addEventListener("click", () => {
   $("#adminErr").textContent = ""; $("#adm-pw").value = "";
@@ -1260,7 +1347,7 @@ $("#openAdmin").addEventListener("click", () => {
 });
 $("#adminForm").addEventListener("submit", async e => {
   e.preventDefault(); adminPw = $("#adm-pw").value;
-  try { await loadAdmin(); } catch (err) { $("#adminErr").textContent = err.message; }
+  try { await loadAdmin(); } catch (err) { $("#adminErr").textContent = errMsg(err); }
 });
 
 $("#openSuggest").addEventListener("click", () => {
@@ -1274,7 +1361,7 @@ $("#sugForm").addEventListener("submit", async e => {
   if (!body) return;
   $("#sugSubmit").disabled = true;
   try { await api.addSuggestion(body); e.target.reset(); $("#sugOk").textContent = "보냈어요! 고마워요"; }
-  catch (err) { $("#sugErr").textContent = err.message; }
+  catch (err) { $("#sugErr").textContent = errMsg(err); }
   finally { $("#sugSubmit").disabled = false; }
 });
 $("#openUpd").addEventListener("click", () => {
