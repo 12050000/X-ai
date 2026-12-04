@@ -116,6 +116,10 @@
   .maint .maint-ico{font-size:34px;margin-bottom:8px}
   .maint b{display:block;font-size:18px;margin-bottom:6px}
   .maint p{margin:0 0 14px;color:var(--sub);font-size:14px;white-space:pre-wrap}
+  .exclrow{margin:-4px 0 12px 2px}
+  .exclrow .linkbtn{color:var(--sub)}
+  .exclinfo{color:var(--sub)}
+  .exclinfo .linkbtn{margin-left:4px}
   .quote{background:#f4f1ec;border-radius:8px;padding:8px 10px;font-size:13px;white-space:pre-wrap;word-break:break-word;margin:6px 0}
   .author{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
   .author summary{cursor:pointer;font-size:14px;color:var(--sub)}
@@ -153,6 +157,7 @@
 
   <main id="mainArea">
   <input class="search" id="q" type="search" placeholder="닉네임, 소개글, 태그 검색">
+  <div class="exclrow"><button type="button" class="linkbtn" id="openExcl">🚫 제외하고 싶은 단어<span id="exclNum"></span></button></div>
   <div class="filters" id="filters"></div>
   <div class="bar"><span id="count"></span><button class="linkbtn" id="clear" hidden>필터 초기화</button></div>
   <div id="list"></div>
@@ -265,6 +270,20 @@
       <button type="button" class="btn ghost" data-close>닫기</button>
       <button type="submit" class="btn" id="sugSubmit">보내기</button>
     </div>
+  </form>
+</dialog>
+
+<!-- 제외하고 싶은 단어 -->
+<dialog id="exclDlg">
+  <form class="dlg" id="exclForm">
+    <h2>제외하고 싶은 단어</h2>
+    <p class="lead">이 단어가 들어간 글은 내 화면에서만 안 보여요. 지금 쓰는 기기·브라우저에만 저장돼서 다른 사람은 몰라요.</p>
+    <div class="inline" style="margin-top:0">
+      <input type="text" id="excl-in" maxlength="30" placeholder="예: 장르 이름, 캐릭터 이름">
+      <button class="btn sm" type="submit">추가</button>
+    </div>
+    <div class="chips" id="exclList" style="margin-top:12px"></div>
+    <div class="actions"><button type="button" class="btn" data-close>닫기</button></div>
   </form>
 </dialog>
 
@@ -798,8 +817,27 @@ async function load() {
 $("#maintReload").addEventListener("click", () => location.reload());
 window.addEventListener("unhandledrejection", e => { console.error(e.reason); e.preventDefault(); notice(MAINT_MSG, true); });
 
+/* ── 제외하고 싶은 단어 (이 브라우저에만 저장) ── */
+const excl = {
+  list: (() => { try { return JSON.parse(localStorage.getItem("engchinso_exclude") || "[]"); } catch { return []; } })(),
+  peek: false,   // 잠깐 보기
+  save() { try { localStorage.setItem("engchinso_exclude", JSON.stringify(this.list)); } catch {} },
+};
+function isExcluded(p) {
+  if (excl.peek || !excl.list.length) return false;
+  const hay = norm([p.nickname, p.body, ...p.genres, ...p.platforms].join(" "));
+  return excl.list.some(w => norm(w) && hay.includes(norm(w)));
+}
+function renderExcl() {
+  $("#exclNum").textContent = excl.list.length ? ` · ${excl.list.length}개` : "";
+  $("#exclList").innerHTML = excl.list.length
+    ? excl.list.map((w, i) => `<button type="button" class="chip" data-exdel="${i}">${esc(w)} ✕</button>`).join("")
+    : `<span class="hint">등록한 단어가 없어요</span>`;
+}
+
 /* ── 필터 ── */
 function matches(p, skip) {
+  if (isExcluded(p)) return false;
   for (const g of Object.keys(filters)) {
     if (g === skip || !filters[g].size) continue;
     if (!tagsOf(p, g).some(t => filters[g].has(t))) return false;
@@ -871,7 +909,10 @@ function render() {
   const shown = all.slice((page - 1) * PER_PAGE, page * PER_PAGE);
   renderPager(pages);
   const active = Object.values(filters).some(s => s.size) || query;
-  $("#count").textContent = active ? `${all.length}명 / 전체 ${posts.length}명` : `전체 ${posts.length}명`;
+  const hiddenN = excl.list.length ? posts.filter(p => { const pk = excl.peek; excl.peek = false; const r = isExcluded(p); excl.peek = pk; return r; }).length : 0;
+  const total = posts.length - (excl.peek ? 0 : hiddenN);
+  $("#count").innerHTML = esc(active ? `${all.length}명 / 전체 ${total}명` : `전체 ${total}명`)
+    + (hiddenN ? ` <span class="exclinfo">· 제외 단어로 ${hiddenN}개 ${excl.peek ? "보는 중" : "숨김"}<button type="button" class="linkbtn" id="peekBtn">${excl.peek ? "다시 숨기기" : "잠깐 보기"}</button></span>` : "");
   $("#clear").hidden = !active;
 
   $("#list").innerHTML = shown.length ? shown.map(p => {
@@ -1061,6 +1102,24 @@ document.addEventListener("click", async e => {
   const close = t.closest("[data-close]");
   if (close) close.closest("dialog").close();
 });
+
+$("#openExcl").addEventListener("click", () => { renderExcl(); $("#excl-in").value = ""; $("#exclDlg").showModal(); });
+$("#exclForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const w = $("#excl-in").value.trim().replace(/^#/, "");
+  if (!norm(w) || excl.list.some(x => norm(x) === norm(w))) { $("#excl-in").value = ""; return; }
+  excl.list.push(w); excl.save(); $("#excl-in").value = ""; page = 1;
+  renderExcl(); render();
+});
+$("#exclList").addEventListener("click", e => {
+  const b = e.target.closest("[data-exdel]"); if (!b) return;
+  excl.list.splice(Number(b.dataset.exdel), 1); excl.save(); renderExcl(); render();
+});
+$("#count").addEventListener("click", e => {
+  if (!e.target.closest("#peekBtn")) return;
+  excl.peek = !excl.peek; page = 1; render();
+});
+renderExcl();
 
 $("#q").addEventListener("input", e => { query = e.target.value.trim().toLowerCase(); page = 1; render(); });
 $("#clear").addEventListener("click", () => { Object.values(filters).forEach(s => s.clear()); query = ""; $("#q").value = ""; page = 1; render(); });
