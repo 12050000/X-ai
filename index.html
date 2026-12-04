@@ -102,6 +102,10 @@
   .pend .thumb{display:block;max-width:100%;max-height:200px;border-radius:8px;margin:6px 0;cursor:zoom-in}
   dialog.zoom{background:transparent;width:auto;max-width:96vw;padding:0;box-shadow:none}
   dialog.zoom img{display:block;max-width:94vw;max-height:88vh;border-radius:10px}
+  .mergeform{display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:center;margin:8px 0}
+  .mergeform label{font-size:12px;color:var(--sub)}
+  .mergeform input,.mergeform select{padding:8px 10px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff;min-width:0}
+  .mergeform .btn{grid-column:1 / -1;justify-self:end}
   .quote{background:#f4f1ec;border-radius:8px;padding:8px 10px;font-size:13px;white-space:pre-wrap;word-break:break-word;margin:6px 0}
   .author{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
   .author summary{cursor:pointer;font-size:14px;color:var(--sub)}
@@ -328,12 +332,27 @@
       <h2 class="sec">신고<span class="cnt" id="cntRep"></span></h2><div id="repList"></div>
       <h2 class="sec">건의함<span class="cnt" id="cntSug"></span></h2><div id="sugList"></div>
       <h2 class="sec">차단 목록<span class="cnt" id="cntBan"></span></h2><div id="banList"></div>
+      <h2 class="sec">태그 합치기</h2>
+      <p class="hint" style="margin:0 0 6px">같은 장르나 플랫폼이 다르게 적혀 있을 때 하나로 합쳐요. 이미 올라간 글이 한 번에 바뀌고, 앞으로 옛 이름으로 쓰는 글도 자동으로 바뀌어요. 띄어쓰기·대소문자만 다른 표기 통일에도 쓸 수 있어요.</p>
+      <form class="mergeform" id="mergeForm">
+        <label for="m-kind">종류</label>
+        <select id="m-kind"><option value="genre">장르</option><option value="platform">플랫폼</option></select>
+        <label for="m-from">이 태그를</label>
+        <input id="m-from" list="m-tags" maxlength="30" placeholder="예: 괴갱" autocomplete="off">
+        <label for="m-to">이걸로</label>
+        <input id="m-to" list="m-tags" maxlength="30" placeholder="예: 괴물갱생프로젝트" autocomplete="off">
+        <datalist id="m-tags"></datalist>
+        <button class="btn sm" type="submit">합치기</button>
+      </form>
+      <div class="hint" id="mergeMsg"></div>
+      <div class="chips" id="aliasList" style="margin-top:6px"></div>
       <h2 class="sec">사진 정리</h2>
       <p class="hint" style="margin:0 0 6px">글 삭제나 거절 때 사진은 자동으로 지워지지만, 창을 닫거나 올리다 만 경우 남는 사진이 생길 수 있어요. 가끔 눌러서 정리해 주세요.</p>
       <button type="button" class="btn ghost sm" id="orphanBtn">안 쓰는 사진 정리</button> <span class="hint" id="orphanMsg"></span>
       <h2 class="sec">금칙어</h2>
       <p class="hint" style="margin:0 0 6px">글, 닉네임, 태그, 한마디에 들어가도 막지는 않고, 어떤 단어인지 알려준 뒤 관리자 승인 대기로 보내요. 띄어쓰기나 기호를 섞어도 찾아요. 건의함은 신고 내용을 적을 수 있게 걸지 않았어요.</p>
       <div class="chips" id="wordList"></div>
+      <div class="hint" id="wordMsg"></div>
       <form class="inline" id="wordForm"><input type="text" id="word-in" maxlength="30" placeholder="추가할 단어"><button class="btn sm" type="submit">추가</button></form>
     </div>
     <div class="actions"><button type="button" class="btn ghost" data-close>닫기</button></div>
@@ -418,6 +437,7 @@ const demo = {
     { id: 1, created_at: new Date(Date.now() - 3*864e5).toISOString(), edited_at: null, author_handle: "demo_h", approved: true, nickname: "하루", body: "BL 위주 잡식, 연성 많이 올려요", period: "상시", until: null, scope: ["오픈"], age: "성인", care: "X", orient: ["BL"], genres: [], platforms: [], pw: "1234" },
   ],
   admin: "admin",
+  aliases: [],
   reports: [], bans: [], words: ["씨발", "병신", "ㅅㅂ"],
   suggestions: [{ id: 1, body: "예시 건의예요. 다크모드 있으면 좋겠어요!", created_at: new Date().toISOString() }],
   comments: [
@@ -427,6 +447,15 @@ const demo = {
 let demoSeq = 100;
 const strip = ({ pw, author_handle, approved, ...p }) => p;
 const norm = t => String(t || "").toLowerCase().replace(/[^0-9a-z가-힣ㄱ-ㅎㅏ-ㅣ]/g, "");
+function demoMap(kind, tags) {
+  const out = [], seen = new Set();
+  for (let t of tags) {
+    const a = demo.aliases.find(x => x.kind === kind && x.alias_key === tkey(t));
+    if (a) t = a.target;
+    if (!seen.has(tkey(t))) { seen.add(tkey(t)); out.push(t); }
+  }
+  return out;
+}
 function demoWords(...texts) {
   const t = norm(texts.flat().join(" "));
   return demo.words.filter(w => norm(w) && t.includes(norm(w))).sort();
@@ -480,6 +509,37 @@ const api = {
     if (DEMO) { demoImages.delete(path); return; }
     try { await db.storage.from(BUCKET).remove([path]); } catch {}
   },
+  async mergeTag(pw, kind, from, to) {
+    if (DEMO) {
+      from = from.replace(/^#+|#+$/g, "").trim(); to = to.replace(/^#+|#+$/g, "").trim();
+      if (!tkey(from) || !tkey(to)) throw new Error("두 칸을 모두 채워주세요");
+      if (demo.aliases.some(a => a.kind === kind && a.alias_key === tkey(to))) throw new Error(`「${to}」는 이미 다른 태그로 합쳐져 있어요. 그 태그 이름으로 합쳐 주세요`);
+      demo.aliases.forEach(a => { if (a.kind === kind && tkey(a.target) === tkey(from)) a.target = to; });
+      if (tkey(from) !== tkey(to)) {
+        demo.aliases = demo.aliases.filter(a => !(a.kind === kind && a.alias_key === tkey(from)));
+        demo.aliases.push({ kind, alias_key: tkey(from), alias_text: from, target: to });
+      }
+      const field = kind === "genre" ? "genres" : "platforms"; let changed = 0;
+      demo.posts.forEach(p => { if (p[field].some(g => tkey(g) === tkey(from))) { changed++; p[field] = demoMap(kind, p[field].map(g => tkey(g) === tkey(from) ? to : g)); } });
+      return changed;
+    }
+    const { data, error } = await db.rpc("admin_merge_tag", { p_admin: pw, p_kind: kind, p_from: from, p_to: to });
+    if (error) throw error;
+    if (!data.ok) throw new Error("관리자 비밀번호를 다시 확인해주세요");
+    return data.changed;
+  },
+  async tagAliases(pw) {
+    if (DEMO) return demo.aliases;
+    const { data, error } = await db.rpc("admin_tag_aliases", { p_admin: pw });
+    if (error) throw error;
+    return data.ok ? data.aliases : [];
+  },
+  async unmergeTag(pw, kind, key) {
+    if (DEMO) { demo.aliases = demo.aliases.filter(a => !(a.kind === kind && a.alias_key === key)); return true; }
+    const { data, error } = await db.rpc("admin_unmerge_tag", { p_admin: pw, p_kind: kind, p_alias_key: key });
+    if (error) throw error;
+    return data === true;
+  },
   async adminOrphans(pw) {
     if (DEMO) {
       const used = new Set(demo.posts.map(p => p.image_path).filter(Boolean));
@@ -507,6 +567,7 @@ const api = {
     if (DEMO) {
       const flagged = demoWords(x.nickname, x.body, x.genres, x.platforms);
       const { password, handle, image, ...rest } = x;
+      rest.genres = demoMap("genre", rest.genres); rest.platforms = demoMap("platform", rest.platforms);
       demo.posts.unshift({ ...rest, image_path: image || null, author_handle: handle, approved: false, flagged, id: ++demoSeq, created_at: new Date().toISOString(), edited_at: null, pw: password });
       return flagged;
     }
@@ -523,6 +584,7 @@ const api = {
       if (!p || p.pw !== x.password) return null;
       const flagged = demoWords(x.nickname, x.body, x.genres, x.platforms);
       const { password, handle, image, ...rest } = x;
+      rest.genres = demoMap("genre", rest.genres); rest.platforms = demoMap("platform", rest.platforms);
       const old_image = p.image_path && p.image_path !== (image || null) ? p.image_path : null;
       Object.assign(p, rest, { image_path: image || null, flagged, edited_at: new Date().toISOString(), approved: false, cleared: false });
       return { flagged, old_image };
@@ -1026,9 +1088,9 @@ $("#repForm").addEventListener("submit", async e => {
 let adminPw = null;
 // 되돌릴 수 없는 버튼은 3초 안에 한 번 더 눌러야 실행
 let armed = { key: null, at: 0 };
-function confirmTwice(key, msg) {
+function confirmTwice(key, msg, el = $("#adminErr")) {
   if (armed.key === key && Date.now() - armed.at < 3000) { armed = { key: null, at: 0 }; return true; }
-  armed = { key, at: Date.now() }; $("#adminErr").textContent = msg;
+  armed = { key, at: Date.now() }; el.textContent = msg;
   return false;
 }
 const cnt = n => n ? `${n}` : "";
@@ -1093,11 +1155,24 @@ async function loadAdmin() {
       <div style="flex:1;min-width:0"><div style="font-size:14px">${esc(b.note || "차단됨")}</div><div class="hint" style="margin:0">${fmtDate(b.created_at)}</div></div>
       <button class="btn ghost sm" data-unban="${b.id}">해제</button></div>`).join("") : `<p class="hint">차단한 사람이 없어요</p>`;
 
+  renderMergeTags();
+  const aliases = await api.tagAliases(adminPw);
+  $("#aliasList").innerHTML = aliases.length
+    ? `<span class="hint" style="width:100%;margin:0">합친 기록 (✕를 두 번 누르면 풀려요. 이미 바뀐 글은 그대로예요)</span>` +
+      aliases.map(a => `<button type="button" class="chip" data-unmerge="${esc(a.kind)}|${esc(a.alias_key)}">${a.kind === "genre" ? "장르" : "플랫폼"} · ${esc(a.alias_text)} → ${esc(a.target)} ✕</button>`).join("")
+    : "";
   $("#wordList").innerHTML = d.words.map(w => `<button type="button" class="chip" data-word="${esc(w)}">${esc(w)} ✕</button>`).join("") || `<span class="hint">없음</span>`;
 }
 
 $("#adminBody").addEventListener("click", async e => {
   if (!adminPw) return;
+  const um = e.target.closest("button[data-unmerge]");
+  if (um) {
+    const [kind, key] = um.dataset.unmerge.split("|");
+    if (!confirmTwice("um" + um.dataset.unmerge, "합친 기록을 풀어요. 한 번 더 누르면 풀려요", $("#mergeMsg"))) return;
+    try { await api.unmergeTag(adminPw, kind, key); await loadAdmin(); } catch (err) { $("#adminErr").textContent = err.message; }
+    return;
+  }
   const b = e.target.closest("button[data-cok],button[data-cno],button[data-approve],button[data-reject],button[data-dismiss],button[data-ban],button[data-sdel],button[data-unban],button[data-word]");
   if (!b) return;
   const ds = b.dataset;
@@ -1118,9 +1193,27 @@ $("#adminBody").addEventListener("click", async e => {
     }
     else if (ds.sdel) await api.adminDeleteSuggestion(adminPw, Number(ds.sdel));
     else if (ds.unban) await api.unban(adminPw, Number(ds.unban));
-    else if (ds.word) { if (!confirmTwice("w" + ds.word, `"${ds.word}" 를 금칙어에서 빼요. 한 번 더 누르면 빠져요`)) return; await api.deleteWord(adminPw, ds.word); }
+    else if (ds.word) { if (!confirmTwice("w" + ds.word, `"${ds.word}" 를 금칙어에서 빼요. 한 번 더 누르면 빠져요`, $("#wordMsg"))) return; await api.deleteWord(adminPw, ds.word); }
     await loadAdmin(); await load();
   } catch (err) { $("#adminErr").textContent = err.message; }
+});
+function renderMergeTags() {
+  const { name } = tagStats($("#m-kind").value);
+  $("#m-tags").innerHTML = [...name.values()].sort().map(t => `<option value="${esc(t)}">`).join("");
+}
+$("#m-kind").addEventListener("change", renderMergeTags);
+$("#mergeForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!adminPw) return;
+  const kind = $("#m-kind").value, from = $("#m-from").value.trim(), to = $("#m-to").value.trim();
+  if (!from || !to) { $("#mergeMsg").textContent = "두 칸을 모두 채워주세요"; return; }
+  if (!confirmTwice("mg" + kind + from + to, `「${from}」를 「${to}」로 합쳐요. 한 번 더 누르면 합쳐져요`, $("#mergeMsg"))) return;
+  try {
+    const n = await api.mergeTag(adminPw, kind, from, to);
+    $("#mergeMsg").textContent = `합쳤어요! 글 ${n}개가 바뀌었어요`;
+    $("#m-from").value = ""; $("#m-to").value = "";
+    await load(); await loadAdmin();
+  } catch (err) { $("#mergeMsg").textContent = err.message; }
 });
 $("#orphanBtn").addEventListener("click", async () => {
   if (!adminPw) return;
