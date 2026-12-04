@@ -211,7 +211,7 @@
 <dialog id="cmtDlg">
   <div class="dlg">
     <h2 id="cmtTitle"></h2>
-    <p class="lead">글쓴이만 비밀번호로 볼 수 있어요. 다른 사람한테는 남긴 사람 수만 보여요.</p>
+    <p class="lead">글쓴이만 비밀번호로 볼 수 있어요.</p>
     <form id="cmtForm">
       <div class="field"><label for="c-handle">내 X 아이디</label><input type="text" id="c-handle" maxlength="16" placeholder="@없이" required></div>
       <div class="field"><label for="c-msg">한마디 (선택)</label><input type="text" id="c-msg" maxlength="100" placeholder="예: 맞팔해요!"></div>
@@ -551,17 +551,12 @@ const api = {
   },
   async load() {
     if (DEMO) {
-      const c = new Map();
-      demo.comments.filter(x => x.approved !== false && !x.hidden).forEach(x => c.set(x.post_id, (c.get(x.post_id) || 0) + 1));
-      return { posts: demo.posts.filter(p => p.approved && !p.hidden && (!p.until || p.until >= ymd(new Date()))).map(strip), counts: c };
+      return { posts: demo.posts.filter(p => p.approved && !p.hidden && (!p.until || p.until >= ymd(new Date()))).map(strip), counts: new Map() };
     }
-    const [p, c] = await Promise.all([
-      db.from("posts").select(COLS).order("created_at", { ascending: false }).limit(1000),
-      db.rpc("comment_counts"),
-    ]);
+    // 남긴 사람 수는 공개하지 않음 (글쓴이만 비번으로 확인)
+    const p = await db.from("posts").select(COLS).order("created_at", { ascending: false }).limit(1000);
     if (p.error) throw p.error;
-    if (c.error) throw c.error;
-    return { posts: p.data, counts: new Map(c.data.map(r => [r.post_id, Number(r.n)])) };
+    return { posts: p.data, counts: new Map() };
   },
   async createPost(x) {
     if (DEMO) {
@@ -790,16 +785,13 @@ function render() {
       ...p.platforms.map(t => ["platform", tkey(t), "#" + t]),
       ...p.genres.map(t => ["genre", tkey(t), "#" + t]),
     ].map(([g, v, t]) => `<button class="chip" data-g="${g}" data-v="${esc(v)}">${esc(t)}</button>`).join("");
-    const c = counts.get(p.id) || 0;
-    const s = seen.get(p.id);
-    const fresh = s ? Math.max(0, c - s.count) : 0;
     return `<article class="post">
       <div class="phead"><span class="nick">${esc(p.nickname)}</span><span class="date">${fmtDate(p.created_at)}${p.edited_at ? " · 수정됨" : ""}</span></div>
       <div class="body">${esc(p.body)}</div>
       ${p.image_path ? `<button class="pimg" data-zoom="${esc(imageUrl(p.image_path))}"><img src="${esc(imageUrl(p.image_path))}" alt="" loading="lazy"></button>` : ""}
       <div class="chips">${tags}</div>
       <div class="pact">
-        <button class="reply" data-cmt="${p.id}">내 아이디 남기기${c ? ` · <b>${c}</b>` : ""}${fresh ? `<span class="newdot">새 ${fresh}</span>` : ""}</button>
+        <button class="reply" data-cmt="${p.id}">내 아이디 남기기</button>
         <span class="sp"></span>
         <button class="del" data-edit="${p.id}">수정</button>
         <button class="del" data-del="${p.id}">삭제</button>
