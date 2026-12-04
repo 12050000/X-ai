@@ -228,7 +228,7 @@
         <button type="button" class="btn ghost sm" id="imgRemove" hidden>사진 빼기</button>
       </div>
       <div class="hint">자동으로 크기를 줄여서 올려요. 글이 승인되면 함께 공개돼요.</div></div>
-    <div class="field"><label for="f-pw">비밀번호</label><input type="password" id="f-pw" minlength="4" required>
+    <div class="field" id="pwField"><label for="f-pw">비밀번호</label><input type="password" id="f-pw" minlength="4" required>
       <div class="hint" id="pwHint">글 수정, 남긴 아이디 보기, 글 삭제에 써요. 잊어버리면 셋 다 못 해요</div></div>
     <div class="err" id="writeErr"></div>
     <div class="actions">
@@ -419,6 +419,21 @@
     </div>
     <div class="actions"><button type="button" class="btn ghost" data-close>닫기</button></div>
   </div>
+</dialog>
+
+<!-- 글 수정 전 비밀번호 확인 -->
+<dialog id="editPwDlg">
+  <form class="dlg" id="editPwForm">
+    <button type="button" class="xclose" data-close aria-label="닫기">✕</button>
+    <h2>글 수정</h2>
+    <p class="lead">글을 쓸 때 정한 비밀번호를 넣어주세요.</p>
+    <div class="field"><label for="e-pw">비밀번호</label><input type="password" id="e-pw" required></div>
+    <div class="err" id="editPwErr"></div>
+    <div class="actions">
+      <button type="button" class="btn ghost" data-close>취소</button>
+      <button type="submit" class="btn" id="editPwBtn">확인</button>
+    </div>
+  </form>
 </dialog>
 
 <!-- 글 삭제 -->
@@ -1040,9 +1055,13 @@ $("#imgRemove").addEventListener("click", () => {
   renderImg();
 });
 
-function openWrite(post) {
+let editPw = null;   // 수정 전에 확인한 비밀번호
+function openWrite(post, pw) {
   const f = $("#writeForm");
   f.reset(); $("#writeErr").textContent = "";
+  editPw = post ? pw : null;
+  $("#pwField").hidden = !!post;
+  $("#f-pw").required = !post;
   editingId = post ? post.id : null;
   $("#writeTitle").textContent = post ? "글 수정" : "엥친소 글쓰기";
   $("#handleField").hidden = !!post;
@@ -1116,7 +1135,11 @@ document.addEventListener("click", async e => {
   }
 
   const edit = t.closest("[data-edit]");
-  if (edit) { openWrite(posts.find(p => p.id === Number(edit.dataset.edit))); return; }
+  if (edit) {
+    curPost = posts.find(p => p.id === Number(edit.dataset.edit));
+    $("#e-pw").value = ""; $("#editPwErr").textContent = "";
+    $("#editPwDlg").showModal(); return;
+  }
 
   const del = t.closest("[data-del]");
   if (del) { curPost = posts.find(p => p.id === Number(del.dataset.del)); $("#d-pw").value = ""; $("#delErr").textContent = ""; $("#delDlg").showModal(); return; }
@@ -1175,7 +1198,7 @@ $("#writeForm").addEventListener("submit", async e => {
     orient: [...f.querySelectorAll("[name=orient]:checked")].map(x => x.value),
     genres: parseTags($("#f-genre").value, FREE.genre.max),
     platforms: parseTags($("#f-platform").value, FREE.platform.max),
-    password: $("#f-pw").value,
+    password: editingId ? editPw : $("#f-pw").value,
   };
   if (!post.nickname || !post.body) { $("#writeErr").textContent = "닉네임과 소개를 채워주세요"; return; }
   if (!post.scope.length) { $("#writeErr").textContent = "성향을 하나 이상 골라주세요"; return; }
@@ -1233,6 +1256,19 @@ $("#openForm").addEventListener("submit", async e => {
     ({ posts, counts } = await api.load());
     showComments(list, false);
   } catch (err) { $("#authorErr").textContent = errMsg(err); }
+});
+
+$("#editPwForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const pw = $("#e-pw").value;
+  $("#editPwBtn").disabled = true; $("#editPwErr").textContent = "";
+  try {
+    // 비밀번호 확인 (글쓴이 비번이 맞을 때만 열림)
+    if (!await api.getComments(curPost.id, pw)) { $("#editPwErr").textContent = "비밀번호가 맞지 않아요"; return; }
+    $("#editPwDlg").close();
+    openWrite(curPost, pw);
+  } catch (err) { $("#editPwErr").textContent = errMsg(err); }
+  finally { $("#editPwBtn").disabled = false; }
 });
 
 $("#delForm").addEventListener("submit", async e => {
