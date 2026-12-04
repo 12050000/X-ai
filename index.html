@@ -51,6 +51,8 @@
   .pact{display:flex;align-items:center;gap:10px;margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)}
   .pact .sp{flex:1}
   .reply{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font-size:13px;color:var(--ink)}
+  .reply.ghost{background:transparent;color:var(--sub)}
+  .pact{flex-wrap:wrap;row-gap:8px}
   .reply b{color:var(--accent);font-weight:600}
   .newdot{display:inline-block;background:var(--new);color:#fff;font-size:11px;font-weight:600;border-radius:999px;padding:0 7px;margin-left:4px;line-height:18px}
   .del{border:0;background:none;color:var(--sub);font-size:12px;padding:0}
@@ -243,7 +245,7 @@
   <div class="dlg">
     <button type="button" class="xclose" data-close aria-label="닫기">✕</button>
     <h2 id="cmtTitle"></h2>
-    <p class="lead">글쓴이만 비밀번호로 볼 수 있어요.</p>
+    <p class="lead">남긴 아이디는 글쓴이만 비밀번호로 볼 수 있어요.</p>
     <form id="cmtForm">
       <div class="field"><label for="c-handle">내 X 아이디</label><input type="text" id="c-handle" maxlength="16" placeholder="@없이" required></div>
       <div class="field"><label for="c-msg">한마디 (선택)</label><input type="text" id="c-msg" maxlength="100" placeholder="예: 맞팔해요!"></div>
@@ -253,16 +255,21 @@
         <button type="submit" class="btn" id="cmtSubmit">남기기</button>
       </div>
     </form>
+  </div>
+</dialog>
 
-    <details class="author" id="authorBox">
-      <summary>글쓴이예요 (남긴 아이디 보기)</summary>
-      <form class="inline" id="openForm">
-        <input type="password" id="a-pw" placeholder="비밀번호" required>
-        <button class="btn sm" type="submit">열기</button>
-      </form>
-      <div class="err" id="authorErr"></div>
-      <ul class="clist" id="clist"></ul>
-    </details>
+<!-- 글쓴이: 남긴 아이디 보기 -->
+<dialog id="authDlg">
+  <div class="dlg">
+    <button type="button" class="xclose" data-close aria-label="닫기">✕</button>
+    <h2 id="authTitle">남긴 아이디 보기</h2>
+    <p class="lead">글을 쓸 때 정한 비밀번호를 넣으면 남긴 아이디가 보여요.</p>
+    <form class="inline" id="openForm" style="margin-top:0">
+      <input type="password" id="a-pw" placeholder="비밀번호" required>
+      <button class="btn sm" type="submit">열기</button>
+    </form>
+    <div class="err" id="authorErr"></div>
+    <ul class="clist" id="clist"></ul>
     <div class="actions"><button type="button" class="btn ghost" data-close>닫기</button></div>
   </div>
 </dialog>
@@ -338,7 +345,7 @@
 
     <h3>📬 남긴 아이디 확인하기</h3>
     <ol>
-      <li>내 글의 <b>내 아이디 남기기</b>를 누른 뒤, 아래의 <b>글쓴이예요</b>를 펼칩니다.</li>
+      <li>내 글 아래의 <b>글쓴이예요</b>를 누릅니다.</li>
       <li>글을 올릴 때 설정한 비밀번호를 입력하면 남긴 아이디가 표시됩니다. 새로 남겨진 아이디에는 NEW가 붙습니다!</li>
       <li>아이디를 누르면 해당 X 계정으로 바로 이동합니다.</li>
     </ol>
@@ -474,6 +481,7 @@ const SUPABASE_KEY = "sb_publishable_N24NAVdiQpl84hrI4OTIZw_EKHXyqs8";   // anon
 
 /* ── 업데이트 현황: 새 소식은 맨 위에 한 줄씩 추가 ── */
 const UPDATES = [
+  { date: "2026년 12월 04일 23:30", text: "'내 아이디 남기기'와 '글쓴이예요' 버튼 분리 (기존: 내 아이디 남기기 창 안에 글쓴이 확인이 함께 있었음)" },
   { date: "2026년 12월 04일 23:00", text: "글 수정 시 비밀번호를 먼저 확인하도록 변경 (기존: 수정 창이 먼저 열리고 저장할 때 비밀번호 확인)" },
   { date: "2026년 12월 04일 22:30", text: "키워드 차단 기능 문제 해결, 팝업창 문제 해결" },
   { date: "2026년 12월 04일 22:00", text: "사진 첨부 기능 추가, 제외하고 싶은 단어 기능 추가" },
@@ -1001,6 +1009,7 @@ function render() {
       <div class="chips">${tags}</div>
       <div class="pact">
         <button class="reply" data-cmt="${p.id}">내 아이디 남기기</button>
+        <button class="reply ghost" data-author="${p.id}">글쓴이예요</button>
         <span class="sp"></span>
         <button class="del" data-edit="${p.id}">수정</button>
         <button class="del" data-del="${p.id}">삭제</button>
@@ -1160,10 +1169,18 @@ document.addEventListener("click", async e => {
     curPost = posts.find(p => p.id === Number(cmt.dataset.cmt));
     authorPw = null;
     $("#cmtTitle").textContent = `${curPost.nickname}님에게 아이디 남기기`;
-    ["#cmtErr", "#cmtOk", "#authorErr"].forEach(s => $(s).textContent = "");
-    $("#cmtForm").reset(); $("#a-pw").value = ""; $("#clist").innerHTML = "";
-    $("#authorBox").open = false;
+    ["#cmtErr", "#cmtOk"].forEach(s => $(s).textContent = "");
+    $("#cmtForm").reset();
     $("#cmtDlg").showModal(); return;
+  }
+
+  const au = t.closest("[data-author]");
+  if (au) {
+    curPost = posts.find(p => p.id === Number(au.dataset.author));
+    authorPw = null;
+    $("#authTitle").textContent = `${curPost.nickname} · 남긴 아이디 보기`;
+    $("#authorErr").textContent = ""; $("#a-pw").value = ""; $("#clist").innerHTML = "";
+    $("#authDlg").showModal(); return;
   }
 
   const edit = t.closest("[data-edit]");
