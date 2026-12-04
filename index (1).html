@@ -1,0 +1,1513 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>엥친소</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg:#f6f3ee; --card:#fffdf9; --ink:#2b2a28; --sub:#8a857d; --line:#e6e0d6;
+    --accent:#3d5a80; --new:#c8553d;
+    --c-period:#e9d8c4; --c-scope:#d6e4d3; --c-orient:#e3d7ec; --c-genre:#d5e2ef; --c-platform:#f1dbe0; --c-age:#f3e3c8; --c-care:#dde7e5;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
+    font-size:15px;line-height:1.55}
+  .wrap{max-width:720px;margin:0 auto;padding:28px 16px 80px}
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:18px}
+  h1{margin:0;font-size:26px;letter-spacing:-.02em}
+  h1 small{display:block;font-size:13px;font-weight:400;color:var(--sub);letter-spacing:0}
+  button{font:inherit;cursor:pointer}
+  .btn{border:0;background:var(--ink);color:#fff;padding:9px 16px;border-radius:999px;font-size:14px;white-space:nowrap}
+  .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+  .btn.sm{padding:6px 12px;font-size:13px}
+  .btn:disabled{opacity:.5}
+  .demo{background:#fff4d6;border:1px solid #f0dfa8;border-radius:10px;padding:8px 12px;font-size:13px;margin-bottom:14px}
+
+  .search{width:100%;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);font:inherit;margin-bottom:12px}
+  .filters{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:14px}
+  .frow{display:flex;gap:10px;align-items:flex-start;padding:5px 0}
+  .frow+.frow{border-top:1px dashed var(--line)}
+  .flabel{flex:0 0 42px;font-size:12px;color:var(--sub);padding-top:5px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{border:0;border-radius:999px;padding:4px 11px;font-size:13px;background:#efebe4;color:var(--ink);white-space:nowrap}
+  .chip .n{color:var(--sub);font-size:11px;margin-left:3px}
+  .filters .chip{background:#f1ede7}
+  .filters .chip.on{background:var(--ink);color:#fff}
+  .filters .chip.on .n{color:#ccc}
+  .filters .chip.more{background:transparent;border:1px dashed var(--line);color:var(--sub)}
+  .bar{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--sub);margin-bottom:10px}
+  .linkbtn{border:0;background:none;color:var(--accent);font-size:13px;padding:0}
+
+  .post{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px}
+  .phead{display:flex;align-items:baseline;gap:8px}
+  .nick{font-weight:700}
+  .date{margin-left:auto;color:var(--sub);font-size:12px}
+  .body{white-space:pre-wrap;word-break:break-word;margin:8px 0 10px}
+  .post .body.clamp{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:2px}
+  .bodymore{border:0;background:none;padding:0;margin:0 0 10px;color:var(--sub);font-size:13px}
+  .pact{display:flex;align-items:center;gap:10px;margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)}
+  .pact .sp{flex:1}
+  .reply{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font-size:13px;color:var(--ink)}
+  .reply b{color:var(--accent);font-weight:600}
+  .newdot{display:inline-block;background:var(--new);color:#fff;font-size:11px;font-weight:600;border-radius:999px;padding:0 7px;margin-left:4px;line-height:18px}
+  .del{border:0;background:none;color:var(--sub);font-size:12px;padding:0}
+  .empty{text-align:center;color:var(--sub);padding:40px 0}
+
+  dialog{border:0;border-radius:16px;padding:0;width:min(480px,94vw);background:var(--card);color:var(--ink)}
+  dialog::backdrop{background:rgba(30,28,25,.45)}
+  .dlg{padding:20px}
+  .dlg h2{margin:0 0 6px;font-size:18px}
+  .dlg .lead{font-size:13px;color:var(--sub);margin:0 0 14px}
+  .field{margin-bottom:12px}
+  .field>label,.field>.lbl{display:block;font-size:13px;color:var(--sub);margin-bottom:4px}
+  .field input[type=text],.field input[type=password],.field textarea{
+    width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff}
+  .field textarea{min-height:110px;resize:vertical}
+  .hint{font-size:12px;color:var(--sub);margin-top:3px}
+  .suggest{margin-top:8px}
+  .suggest .hint{width:100%;margin:0}
+  .opts{display:flex;gap:6px;flex-wrap:wrap}
+  .opts input{position:absolute;opacity:0;pointer-events:none}
+  .opts label{padding:6px 14px;border:1px solid var(--line);border-radius:999px;font-size:14px;cursor:pointer;background:#fff}
+  .opts input:checked+label{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .opts input:focus-visible+label{outline:2px solid var(--accent)}
+  .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+  .err{color:#b3412f;font-size:13px;min-height:1em;margin-top:6px}
+  .ok{color:#3c7a4a;font-size:13px;margin-top:6px}
+
+  .helpbtn{margin-top:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:4px 12px;font-size:12px}
+  .upd{list-style:none;margin:0;padding:0}
+  .upd li{padding:10px 0;border-bottom:1px dashed var(--line);font-size:14px}
+  .upd li:last-child{border-bottom:0}
+  .upd .d{display:block;font-size:12px;color:var(--sub);margin-bottom:2px}
+  .help h3{font-size:15px;margin:16px 0 6px}
+  .help h3:first-of-type{margin-top:4px}
+  .help ol,.help ul{margin:0;padding-left:20px;font-size:14px}
+  .help li{margin:3px 0}
+  .help .tip{background:#f4f1ec;border-radius:10px;padding:9px 12px;font-size:13px;margin-top:14px}
+  .notice.warn{background:#fbeee0;border-color:#efd3b4}
+  .notice{background:#e6f0e3;border:1px solid #c9dcc3;border-radius:10px;padding:9px 12px;font-size:13px;margin-bottom:14px}
+  footer{text-align:center;margin-top:30px}
+  .pend{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px;background:#fff}
+  .pend .meta{font-size:12px;color:var(--sub);margin:4px 0}
+  .pend .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+  .sec{margin-top:22px;font-size:16px}
+  .sec .cnt{color:var(--sub);font-weight:400;font-size:13px;margin-left:4px}
+  .pimg{display:block;width:100%;border:0;padding:0;margin:0 0 10px;background:none;cursor:zoom-in}
+  .pimg img{display:block;width:100%;max-height:340px;object-fit:cover;border-radius:10px;background:#eee}
+  .imgprev{display:block;max-width:100%;max-height:220px;border-radius:10px;margin-bottom:8px}
+  [hidden]{display:none !important}
+  .imgbtns{display:flex;gap:8px;align-items:center}
+  .imgbtns .btn{cursor:pointer}
+  .pend .thumb{display:block;max-width:100%;max-height:200px;border-radius:8px;margin:6px 0;cursor:zoom-in}
+  dialog.zoom{background:transparent;width:auto;max-width:96vw;padding:0;box-shadow:none}
+  dialog.zoom img{display:block;max-width:94vw;max-height:88vh;border-radius:10px}
+  .mergeform{display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:center;margin:8px 0}
+  .mergeform label{font-size:12px;color:var(--sub)}
+  .mergeform input,.mergeform select{padding:8px 10px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff;min-width:0}
+  .mergeform .btn{grid-column:1 / -1;justify-self:end}
+  .pager{display:flex;justify-content:center;align-items:center;gap:4px;margin:14px 0 4px;flex-wrap:wrap}
+  .pager button{min-width:36px;height:36px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;font-size:14px;padding:0 10px}
+  .pager button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .pager button:disabled{opacity:.35;cursor:default}
+  .pager .gap{color:var(--sub);padding:0 2px}
+  .maint{text-align:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:36px 20px;margin:10px 0 20px}
+  .maint .maint-ico{font-size:34px;margin-bottom:8px}
+  .maint b{display:block;font-size:18px;margin-bottom:6px}
+  .maint p{margin:0 0 14px;color:var(--sub);font-size:14px;white-space:pre-wrap}
+  .exclrow{margin:-4px 0 12px 2px}
+  .exclrow .linkbtn{color:var(--sub)}
+  .exclinfo{color:var(--sub)}
+  .exclinfo .linkbtn{margin-left:4px}
+  .dlg{position:relative}
+  .xclose{position:sticky;top:0;float:right;margin:-8px -8px 0 8px;width:34px;height:34px;border:0;border-radius:50%;background:var(--card);color:var(--sub);font-size:16px;z-index:2}
+  .xclose:hover{background:#efebe4;color:var(--ink)}
+  .quote{background:#f4f1ec;border-radius:8px;padding:8px 10px;font-size:13px;white-space:pre-wrap;word-break:break-word;margin:6px 0}
+  .author{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+  .author summary{cursor:pointer;font-size:14px;color:var(--sub)}
+  .inline{display:flex;gap:8px;margin-top:10px}
+  .inline input{flex:1;padding:8px 11px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff}
+  .clist{list-style:none;margin:12px 0 0;padding:0;max-height:45vh;overflow:auto}
+  .clist li{display:flex;gap:8px;align-items:flex-start;padding:9px 0;border-bottom:1px dashed var(--line)}
+  .clist li:last-child{border-bottom:0}
+  .clist .who{flex:1;min-width:0}
+  .clist a{color:var(--accent);font-weight:600;text-decoration:none}
+  .clist .msg{font-size:13px;color:var(--ink);word-break:break-word}
+  .clist .when{font-size:11px;color:var(--sub)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>엥친소</h1>
+      <button class="helpbtn" id="openHelp">사용방법</button>
+      <button class="helpbtn" id="openUpd">업데이트</button>
+    </div>
+    <button class="btn" id="openWrite">글쓰기</button>
+  </header>
+
+  <div class="demo" id="demoNote" hidden>미리보기 모드예요. 글이 저장되지 않아요. (예시 글 비번: 1234, 관리자 비번: admin)</div>
+  <div class="notice" id="notice" hidden></div>
+
+  <div class="maint" id="maint" hidden>
+    <div class="maint-ico">🛠</div>
+    <b id="maintTitle">사이트 수정 중이에요</b>
+    <p id="maintMsg">2~3분 후에 새로고침해 주세요.</p>
+    <button type="button" class="btn sm" id="maintReload">새로고침</button>
+  </div>
+
+  <main id="mainArea">
+  <input class="search" id="q" type="search" placeholder="닉네임, 소개글, 태그 검색">
+  <div class="exclrow"><button type="button" class="linkbtn" id="openExcl">🚫 제외하고 싶은 단어<span id="exclNum"></span></button></div>
+  <div class="filters" id="filters"></div>
+  <div class="bar"><span id="count"></span><button class="linkbtn" id="clear" hidden>필터 초기화</button></div>
+  <div id="list"></div>
+  <nav class="pager" id="pager"></nav>
+  </main>
+  <footer><button class="linkbtn" id="openSuggest">건의함</button><span style="color:var(--line);margin:0 10px">|</span><button class="linkbtn" id="openAdmin" style="color:var(--sub)">관리</button></footer>
+</div>
+
+<!-- 글쓰기 / 글수정 -->
+<dialog id="writeDlg">
+  <form class="dlg" id="writeForm">
+    <button type="button" class="xclose" data-close aria-label="닫기">✕</button>
+    <h2 id="writeTitle">엥친소 글쓰기</h2>
+    <p class="lead" id="writeLead">관리자 승인 후에 올라가요. 관심 있는 사람이 남긴 아이디를 내가 비번으로 열어보는 방식이에요.</p>
+    <div class="field" id="handleField"><label for="f-handle">내 X 아이디</label><input type="text" id="f-handle" maxlength="16" placeholder="@없이">
+      <div class="hint">승인할 때 관리자만 봐요. 글에는 안 나와요</div></div>
+    <div class="field"><label for="f-nick">닉네임</label><input type="text" id="f-nick" maxlength="30" required></div>
+    <div class="field"><span class="lbl">상시 / 한정</span>
+      <div class="opts">
+        <input type="radio" name="period" id="p1" value="상시" required><label for="p1">상시</label>
+        <input type="radio" name="period" id="p2" value="한정"><label for="p2">한정</label>
+      </div>
+      <div id="untilBox" hidden style="margin-top:8px">
+        <label for="f-until" class="hint" style="display:block">언제까지? (이날까지 보이고 다음 날 자동으로 내려가요)</label>
+        <input type="date" id="f-until" style="padding:8px 11px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff">
+      </div></div>
+    <div class="field"><span class="lbl">성향 (여러 개 가능)</span>
+      <div class="opts">
+        <input type="checkbox" name="scope" id="s1" value="온리"><label for="s1">온리</label>
+        <input type="checkbox" name="scope" id="s3" value="CBC"><label for="s3">CBC</label>
+        <input type="checkbox" name="scope" id="s2" value="오픈"><label for="s2">오픈</label>
+      </div></div>
+    <div class="field"><span class="lbl">성인 / 비성인</span>
+      <div class="opts">
+        <input type="radio" name="age" id="a1" value="성인" required><label for="a1">성인이에요</label>
+        <input type="radio" name="age" id="a2" value="비성인"><label for="a2">비성인이에요</label>
+      </div></div>
+    <div class="field"><span class="lbl">배려리</span>
+      <div class="opts">
+        <input type="radio" name="care" id="r1" value="O" required><label for="r1">배려리 있어요</label>
+        <input type="radio" name="care" id="r2" value="X"><label for="r2">배려리 없어요</label>
+      </div></div>
+    <div class="field"><span class="lbl">주력 (여러 개 가능)</span>
+      <div class="opts">
+        <input type="checkbox" name="orient" id="o1" value="HL"><label for="o1">HL</label>
+        <input type="checkbox" name="orient" id="o2" value="BL"><label for="o2">BL</label>
+        <input type="checkbox" name="orient" id="o3" value="GL"><label for="o3">GL</label>
+      </div></div>
+    <div class="field"><label for="f-genre">장르</label>
+      <input type="text" id="f-genre" placeholder="#장르1 #장르2  또는  장르1, 장르2">
+      <div class="hint">#이나 쉼표로 구분, 최대 10개</div>
+      <div class="chips suggest" data-suggest="genre"></div></div>
+    <div class="field"><label for="f-platform">플랫폼</label>
+      <input type="text" id="f-platform" placeholder="#앱이름  (쓰는 AI 채팅 앱)">
+      <div class="hint">#이나 쉼표로 구분, 최대 5개</div>
+      <div class="chips suggest" data-suggest="platform"></div></div>
+    <div class="field"><label for="f-body">소개</label><textarea id="f-body" maxlength="1000" required></textarea></div>
+    <div class="field"><span class="lbl">사진 (선택, 1장)</span>
+      <img id="imgPreview" class="imgprev" alt="" hidden>
+      <div class="imgbtns">
+        <label class="btn ghost sm" for="f-image">사진 고르기</label>
+        <input type="file" id="f-image" accept="image/jpeg,image/png,image/webp" hidden>
+        <button type="button" class="btn ghost sm" id="imgRemove" hidden>사진 빼기</button>
+      </div>
+      <div class="hint">자동으로 크기를 줄여서 올려요. 글이 승인되면 함께 공개돼요.</div></div>
+    <div class="field" id="pwField"><label for="f-pw">비밀번호</label><input type="password" id="f-pw" minlength="4" required>
+      <div class="hint" id="pwHint">글 수정, 남긴 아이디 보기, 글 삭제에 써요. 잊어버리면 셋 다 못 해요</div></div>
+    <div class="err" id="writeErr"></div>
+    <div class="actions">
+      <button type="button" class="btn ghost" data-close>취소</button>
+      <button type="submit" class="btn" id="writeSubmit">올리기</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 아이디 남기기 + 작성자 열람 -->
+<dialog id="cmtDlg">
+  <div class="dlg">
+    <button type="button" class="xclose" data-close aria-label="닫기">✕</button>
+    <h2 id="cmtTitle"></h2>
+    <p class="lead">글쓴이만 비밀번호로 볼 수 있어요.</p>
+    <form id="cmtForm">
+      <div class="field"><label for="c-handle">내 X 아이디</label><input type="text" id="c-handle" maxlength="16" placeholder="@없이" required></div>
+      <div class="field"><label for="c-msg">한마디 (선택)</label><input type="text" id="c-msg" maxlength="100" placeholder="예: 맞팔해요!"></div>
+      <div class="err" id="cmtErr"></div><div class="ok" id="cmtOk"></div>
+      <div class="actions">
+        <button type="button" class="btn ghost" data-close>닫기</button>
+        <button type="submit" class="btn" id="cmtSubmit">남기기</button>
+      </div>
+    </form>
+
+    <details class="author" id="authorBox">
+      <summary>글쓴이예요 (남긴 아이디 보기)</summary>
+      <form class="inline" id="openForm">
+        <input type="password" id="a-pw" placeholder="비밀번호" required>
+        <button class="btn sm" type="submit">열기</button>
+      </form>
+      <div class="err" id="authorErr"></div>
+      <ul class="clist" id="clist"></ul>
+    </details>
+    <div class="actions"><button type="button" class="btn ghost" data-close>닫기</button></div>
+  </div>
+</dialog>
+
+<!-- 건의함 -->
+<dialog id="sugDlg">
+  <form class="dlg" id="sugForm">
+    <button type="button" class="xclose" data-close aria-label="닫기">✕</button>
+    <h2>건의함</h2>
+    <p class="lead">관리자만 볼 수 있어요. 아이디나 비번 없이 익명으로 보내져요.</p>
+    <div class="field"><textarea id="sug-body" maxlength="1000" required placeholder="불편한 점, 바라는 기능, 신고할 글 등"></textarea></div>
+    <div class="err" id="sugErr"></div><div class="ok" id="sugOk"></div>
+    <div class="actions">
+      <button type="button" class="btn ghost" data-close>닫기</button>
+      <button type="submit" class="btn" id="sugSubmit">보내기</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 제외하고 싶은 단어 -->
+<dialog id="exclDlg">
+  <form class="dlg" id="exclForm">
+    <button type="button" class="xclose" data-close aria-label="닫기">✕</button>
+    <h2>제외하고 싶은 단어</h2>
+    <p class="lead">이 단어가 들어간 글은 내 화면에서만 안 보여요. 지금 쓰는 기기·브라우저에만 저장돼서 다른 사람은 몰라요.</p>
+    <div class="inline" style="margin-top:0">
+      <input type="text" id="excl-in" maxlength="30" placeholder="예: 장르 이름, 캐릭터 이름">
+      <button class="btn sm" type="submit">추가</button>
+    </div>
+    <div class="chips" id="exclList" style="margin-top:12px"></div>
+    <div class="actions"><button type="button" class="btn" data-close>닫기</button></div>
+  </form>
+</dialog>
+
+<!-- 사진 크게 보기 -->
+<dialog id="zoomDlg" class="zoom"><img id="zoomImg" alt=""></dialog>
+
+<!-- 업데이트 현황 -->
+<dialog id="updDlg">
+  <div class="dlg">
+    <button type="button" class="xclose" data-close aria-label="닫기">✕</button>
+    <h2>업데이트 현황</h2>
+    <p class="lead">건의함에 들어온 의견을 반영한 업데이트 현황입니다.</p>
+    <ul class="upd" id="updList"></ul>
+    <div class="actions"><button type="button" class="btn" data-close>확인</button></div>
+  </div>
+</dialog>
+
+<!-- 사용방법 -->
+<dialog id="helpDlg">
+  <div class="dlg help">
+    <button type="button" class="xclose" data-close aria-label="닫기">✕</button>
+    <h2>사용방법</h2>
+    <p class="lead">안녕하세요! 아이디를 공개하지 않고 엥친소를 할 수 있는 사이트입니다.</p>
+
+    <h3>🔍 트친 찾기</h3>
+    <ol>
+      <li>마음에 드는 글이 있다면 <b>내 아이디 남기기</b>를 눌러 X 아이디와 한마디를 남겨 주세요.</li>
+      <li>남긴 아이디는 글쓴이만 볼 수 있으며, 글쓴이가 확인한 뒤 찾아갑니다.</li>
+      <li>보고 싶지 않은 단어가 있다면 검색창 아래 <b>🚫 제외하고 싶은 단어</b>에 등록해 주세요. 그 단어가 들어간 글은 내 화면에서만 숨겨지며, 다른 사람에게는 보이지 않습니다.</li>
+    </ol>
+
+    <h3>✏️ 글 올리기</h3>
+    <ol>
+      <li><b>글쓰기</b>를 눌러 X 아이디와 태그, 소개를 적습니다. X 아이디는 엥계 확인용으로 관리자만 볼 수 있으며, 글에는 표시되지 않습니다.</li>
+      <li>비밀번호는 꼭 기억해 주세요! 글 수정과 삭제, 남긴 아이디 확인에 모두 쓰입니다. 비밀번호는 암호화되어 저장되므로 관리자도 알 수 없습니다.</li>
+      <li>비밀번호를 잊으셨다면 <b>건의함</b>에 글 닉네임과 함께 삭제를 요청해 주세요. 확인 후 대신 삭제해 드립니다.</li>
+      <li>글은 관리자 승인 후 게시되며, 수정한 글도 다시 승인을 거칩니다.</li>
+      <li>AI 채팅 계정이라면 모든 글을 승인합니다.</li>
+      <li><b>한정</b>으로 올린 글은 마감일이 지나면 자동으로 내려갑니다.</li>
+      <li>글을 삭제하면 남겨진 아이디도 함께 삭제됩니다.</li>
+    </ol>
+
+    <h3>📬 남긴 아이디 확인하기</h3>
+    <ol>
+      <li>내 글의 <b>내 아이디 남기기</b>를 누른 뒤, 아래의 <b>글쓴이예요</b>를 펼칩니다.</li>
+      <li>글을 올릴 때 설정한 비밀번호를 입력하면 남긴 아이디가 표시됩니다. 새로 남겨진 아이디에는 NEW가 붙습니다!</li>
+      <li>아이디를 누르면 해당 X 계정으로 바로 이동합니다.</li>
+    </ol>
+
+    <h3>🚨 신고와 건의</h3>
+    <ul>
+      <li>문제가 있는 글은 글 아래의 <b>신고</b>를, 불쾌한 한마디는 남긴 아이디 목록의 <b>신고</b>를 눌러 주세요.</li>
+      <li>신고된 글과 한마디는 즉시 숨김 처리됩니다. 관리자 검토 후 문제가 확인되면 작성자의 이용이 제한되며, 문제가 없다면 다시 공개됩니다.</li>
+      <li>금칙어가 포함된 글과 한마디는 관리자 확인을 거쳐 게시되거나 삭제됩니다.</li>
+      <li>바라는 점은 맨 아래 <b>건의함</b>에 익명으로 남겨 주세요.</li>
+    </ul>
+
+    <div class="tip">짧은 시간에 너무 많이 올리면 잠시 이용이 제한됩니다. 비밀번호를 여러 번 틀리면 15분 동안 잠깁니다.</div>
+    <div class="actions"><button type="button" class="btn" data-close>확인</button></div>
+  </div>
+</dialog>
+
+<!-- 신고 -->
+<dialog id="repDlg">
+  <form class="dlg" id="repForm">
+    <button type="button" class="xclose" data-close aria-label="닫기">✕</button>
+    <h2 id="repTitle">신고하기</h2>
+    <p class="lead">신고하면 바로 숨겨지고, 관리자가 확인한 뒤 이용을 제한해요. 신고한 사람은 알려지지 않아요.</p>
+    <div class="field"><label for="rep-reason">이유 (선택)</label><input type="text" id="rep-reason" maxlength="200" placeholder="예: 욕설, 사칭, 괴롭힘"></div>
+    <div class="err" id="repErr"></div><div class="ok" id="repOk"></div>
+    <div class="actions">
+      <button type="button" class="btn ghost" data-close>닫기</button>
+      <button type="submit" class="btn" id="repSubmit">신고</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 관리자 -->
+<dialog id="adminDlg">
+  <div class="dlg">
+    <button type="button" class="xclose" data-close aria-label="닫기">✕</button>
+    <h2>관리자</h2>
+    <p class="lead">올라간 글은 글마다 있는 "삭제"에 관리자 비번을 넣어도 지워져요.</p>
+    <form class="inline" id="adminForm">
+      <input type="password" id="adm-pw" placeholder="관리자 비밀번호" required>
+      <button class="btn sm" type="submit">열기</button>
+    </form>
+    <div class="err" id="adminErr"></div>
+    <div id="adminBody" hidden>
+      <h2 class="sec" style="margin-top:6px">사이트 수정 모드 <span class="cnt" id="maintState"></span></h2>
+      <p class="hint" style="margin:0 0 6px">켜면 방문자에게 글 목록 대신 "사이트 수정 중이에요" 안내만 보여요. 관리 화면은 그대로 쓸 수 있어요.</p>
+      <form class="inline" id="maintForm" style="margin-top:0">
+        <input type="text" id="maint-msg" maxlength="200" placeholder="안내 문구 (비우면: 2~3분 후에 새로고침해 주세요.)">
+        <button class="btn sm" type="submit" id="maintBtn">켜기</button>
+      </form>
+      <h2 class="sec">승인 대기<span class="cnt" id="cntPend"></span></h2><div id="pendList"></div>
+      <h2 class="sec">승인 대기 한마디<span class="cnt" id="cntPc"></span></h2><div id="pcList"></div>
+      <h2 class="sec">신고<span class="cnt" id="cntRep"></span></h2><div id="repList"></div>
+      <h2 class="sec">건의함<span class="cnt" id="cntSug"></span></h2><div id="sugList"></div>
+      <h2 class="sec">차단 목록<span class="cnt" id="cntBan"></span></h2><div id="banList"></div>
+      <h2 class="sec">태그 합치기</h2>
+      <p class="hint" style="margin:0 0 6px">같은 장르나 플랫폼이 다르게 적혀 있을 때 하나로 합쳐요. 이미 올라간 글이 한 번에 바뀌고, 앞으로 옛 이름으로 쓰는 글도 자동으로 바뀌어요. 띄어쓰기·대소문자만 다른 표기 통일에도 쓸 수 있어요.</p>
+      <form class="mergeform" id="mergeForm">
+        <label for="m-kind">종류</label>
+        <select id="m-kind"><option value="genre">장르</option><option value="platform">플랫폼</option></select>
+        <label for="m-from">이 태그를</label>
+        <input id="m-from" list="m-tags" maxlength="30" placeholder="예: 괴갱" autocomplete="off">
+        <label for="m-to">이걸로</label>
+        <input id="m-to" list="m-tags" maxlength="30" placeholder="예: 괴물갱생프로젝트" autocomplete="off">
+        <datalist id="m-tags"></datalist>
+        <button class="btn sm" type="submit">합치기</button>
+      </form>
+      <div class="hint" id="mergeMsg"></div>
+      <div class="chips" id="aliasList" style="margin-top:6px"></div>
+      <h2 class="sec">사진 정리</h2>
+      <p class="hint" style="margin:0 0 6px">글 삭제나 거절 때 사진은 자동으로 지워지지만, 창을 닫거나 올리다 만 경우 남는 사진이 생길 수 있어요. 가끔 눌러서 정리해 주세요.</p>
+      <button type="button" class="btn ghost sm" id="orphanBtn">안 쓰는 사진 정리</button> <span class="hint" id="orphanMsg"></span>
+      <h2 class="sec">금칙어</h2>
+      <p class="hint" style="margin:0 0 6px">글, 닉네임, 태그, 한마디에 들어가도 막지는 않고, 어떤 단어인지 알려준 뒤 관리자 승인 대기로 보내요. 띄어쓰기나 기호를 섞어도 찾아요. 건의함은 신고 내용을 적을 수 있게 걸지 않았어요.</p>
+      <div class="chips" id="wordList"></div>
+      <div class="hint" id="wordMsg"></div>
+      <form class="inline" id="wordForm"><input type="text" id="word-in" maxlength="30" placeholder="추가할 단어"><button class="btn sm" type="submit">추가</button></form>
+    </div>
+    <div class="actions"><button type="button" class="btn ghost" data-close>닫기</button></div>
+  </div>
+</dialog>
+
+<!-- 글 수정 전 비밀번호 확인 -->
+<dialog id="editPwDlg">
+  <form class="dlg" id="editPwForm">
+    <button type="button" class="xclose" data-close aria-label="닫기">✕</button>
+    <h2>글 수정</h2>
+    <p class="lead">글을 쓸 때 정한 비밀번호를 넣어주세요.</p>
+    <div class="field"><label for="e-pw">비밀번호</label><input type="password" id="e-pw" required></div>
+    <div class="err" id="editPwErr"></div>
+    <div class="actions">
+      <button type="button" class="btn ghost" data-close>취소</button>
+      <button type="submit" class="btn" id="editPwBtn">확인</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 글 삭제 -->
+<dialog id="delDlg">
+  <form class="dlg" id="delForm">
+    <button type="button" class="xclose" data-close aria-label="닫기">✕</button>
+    <h2>글 삭제</h2>
+    <p class="lead">남겨진 아이디도 같이 지워져요.</p>
+    <div class="field"><label for="d-pw">비밀번호</label><input type="password" id="d-pw" required></div>
+    <div class="err" id="delErr"></div>
+    <div class="actions">
+      <button type="button" class="btn ghost" data-close>취소</button>
+      <button type="submit" class="btn">삭제</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+/* ── 설정: Supabase 프로젝트 Settings → API 에서 복사해서 넣기 ── */
+const SUPABASE_URL = "https://wsbajdogqtemcwqyfblp.supabase.co";   // 예: https://abcdefgh.supabase.co
+const SUPABASE_KEY = "sb_publishable_N24NAVdiQpl84hrI4OTIZw_EKHXyqs8";   // anon 또는 publishable 키
+/* ─────────────────────────────────────────────── */
+
+/* ── 업데이트 현황: 새 소식은 맨 위에 한 줄씩 추가 ── */
+const UPDATES = [
+  { date: "2026년 12월 04일 23:00", text: "글 수정 시 비밀번호를 먼저 확인하도록 변경 (기존: 수정 창이 먼저 열리고 저장할 때 비밀번호 확인)" },
+  { date: "2026년 12월 04일 22:30", text: "키워드 차단 기능 문제 해결, 팝업창 문제 해결" },
+  { date: "2026년 12월 04일 22:00", text: "사진 첨부 기능 추가, 제외하고 싶은 단어 기능 추가" },
+  { date: "2026년 12월 04일 20:00", text: "엥친소 베타 버전 오픈" },
+];
+
+const DEMO = !SUPABASE_URL || !SUPABASE_KEY;
+const db = DEMO ? null : supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const COLS = "id,created_at,edited_at,nickname,body,period,until,scope,age,care,orient,genres,platforms,image_path";
+
+// 직접 등록하는 태그 묶음 (글에서 모아서 필터를 만듦)
+const FREE = { genre: { field: "genres", max: 10 }, platform: { field: "platforms", max: 5 } };
+const GROUPS = [
+  { key: "period",   label: "기간",   fixed: ["상시", "한정"] },
+  { key: "scope",    label: "성향",   fixed: ["온리", "CBC", "오픈"] },
+  { key: "age",      label: "연령",   fixed: ["성인", "비성인"] },
+  { key: "care",     label: "배려리", fixed: ["O", "X"] },
+  { key: "orient",   label: "주력",   fixed: ["HL", "BL", "GL"] },
+  { key: "platform", label: "플랫폼" },
+  { key: "genre",    label: "장르" },
+];
+
+let posts = [];
+let counts = new Map();           // post_id → 남긴 사람 수
+const filters = { period: new Set(), scope: new Set(), age: new Set(), care: new Set(), orient: new Set(), genre: new Set(), platform: new Set() };
+let query = "";
+const PER_PAGE = 10;
+const MORE_LIMIT = 10;
+const expanded = { genre: false, platform: false };
+const openBodies = new Set();   // 더보기로 펼친 글
+let page = 1;
+let curPost = null;               // 지금 열린 창의 대상 글
+let editingId = null;             // 수정 중인 글 id (없으면 새 글)
+let authorPw = null;              // 열람에 성공한 비번
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const tkey = t => t.toLowerCase().replace(/\s+/g, "");
+const tagsOf = (p, g) => FREE[g] ? p[FREE[g].field].map(tkey) : Array.isArray(p[g]) ? p[g] : [p[g]];
+const fmtDate = iso => { const d = new Date(iso); return `${d.getFullYear() % 100}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`; };
+const showTag = (g, v) => g === "care" ? (v === "O" ? "배려리 있어요" : "배려리 없어요")
+                       : g === "age" ? v + "이에요" : v;
+// 날짜 도우미 (YYYY-MM-DD, 내 기기 시간 기준)
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const untilLabel = u => { const [, m, d] = u.split("-"); return `한정 ~${Number(m)}.${Number(d)}`; };
+const periodLabel = p => p.period === "한정" && p.until ? untilLabel(p.until) : p.period;
+const HANDLE_RE = /^[A-Za-z0-9_]{1,15}$/;
+
+/* ── 이 브라우저에서 본 기록 (새로 남긴 사람 표시용) ── */
+const seen = {
+  get(id) { try { return JSON.parse(localStorage.getItem("engchinso_seen_" + id)); } catch { return null; } },
+  set(id, v) { try { localStorage.setItem("engchinso_seen_" + id, JSON.stringify(v)); } catch {} },
+  drop(id) { try { localStorage.removeItem("engchinso_seen_" + id); } catch {} },
+};
+
+/* ── 데이터 (미리보기 모드는 메모리에만) ── */
+const demo = {
+  posts: [
+    { id: 3, created_at: new Date().toISOString(), edited_at: null, author_handle: "demo_j", approved: true, nickname: "제이", body: "아이디 남겨주시면 찾아갈게요!", period: "상시", until: null, scope: ["CBC", "오픈"], age: "성인", care: "O", orient: ["BL","HL"], genres: [], platforms: [], pw: "1234" },
+    { id: 2, created_at: new Date(Date.now() - 864e5).toISOString(), edited_at: null, author_handle: "demo_m", approved: true, nickname: "몽", body: "이번 이벤트 동안만 같이 달릴 분 구해요", period: "한정", until: ymd(new Date(Date.now() + 7*864e5)), scope: ["온리"], age: "비성인", care: "X", orient: ["GL"], genres: [], platforms: [], pw: "1234" },
+    { id: 4, created_at: new Date().toISOString(), edited_at: null, author_handle: "demo_new", approved: false, nickname: "새싹", body: "승인 기다리는 예시 글이에요", period: "상시", until: null, scope: ["오픈"], age: "성인", care: "O", orient: ["HL"], genres: [], platforms: [], pw: "1234" },
+    { id: 1, created_at: new Date(Date.now() - 3*864e5).toISOString(), edited_at: null, author_handle: "demo_h", approved: true, nickname: "하루", body: "BL 위주 잡식, 연성 많이 올려요", period: "상시", until: null, scope: ["오픈"], age: "성인", care: "X", orient: ["BL"], genres: [], platforms: [], pw: "1234" },
+  ],
+  admin: "admin",
+  aliases: [],
+  reports: [], bans: [], words: ["씨발", "병신", "ㅅㅂ"],
+  suggestions: [{ id: 1, body: "예시 건의예요. 다크모드 있으면 좋겠어요!", created_at: new Date().toISOString() }],
+  comments: [
+    { id: 1, post_id: 3, handle: "example_a", message: "반가워요!", created_at: new Date().toISOString() },
+  ],
+};
+let demoSeq = 100;
+const strip = ({ pw, author_handle, approved, ...p }) => p;
+const norm = t => String(t || "").toLowerCase().replace(/[^0-9a-z가-힣ㄱ-ㅎㅏ-ㅣ]/g, "");
+function demoMap(kind, tags) {
+  const out = [], seen = new Set();
+  for (let t of tags) {
+    const a = demo.aliases.find(x => x.kind === kind && x.alias_key === tkey(t));
+    if (a) t = a.target;
+    if (!seen.has(tkey(t))) { seen.add(tkey(t)); out.push(t); }
+  }
+  return out;
+}
+function demoWords(...texts) {
+  const t = norm(texts.flat().join(" "));
+  return demo.words.filter(w => norm(w) && t.includes(norm(w))).sort();
+}
+
+/* ── 사진 ── */
+const BUCKET = "post-images";
+const demoImages = new Map();   // 미리보기 모드용
+function imageUrl(path) {
+  if (!path) return "";
+  if (DEMO) return demoImages.get(path) || "";
+  return `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${encodeURIComponent(path)}`;
+}
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID()
+  : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)));
+
+// 긴 변 1280px, webp(안 되면 jpg)로 줄여서 3MB 아래로
+async function compressImage(file) {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error("jpg, png, webp 사진만 올릴 수 있어요");
+  if (file.size > 20 * 1024 * 1024) throw new Error("사진이 너무 커요 (20MB까지)");
+  const img = await new Promise((ok, no) => {
+    const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("사진을 열 수 없어요"));
+    i.src = URL.createObjectURL(file);
+  });
+  const scale = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.naturalWidth * scale); c.height = Math.round(img.naturalHeight * scale);
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  URL.revokeObjectURL(img.src);
+  const toBlob = (type, q) => new Promise(ok => c.toBlob(ok, type, q));
+  for (const q of [0.82, 0.7, 0.55]) {
+    let b = await toBlob("image/webp", q);
+    if (!b || b.type !== "image/webp") b = await toBlob("image/jpeg", q);
+    if (b && b.size <= 3 * 1024 * 1024) return { blob: b, ext: b.type === "image/webp" ? "webp" : "jpg" };
+  }
+  throw new Error("사진을 충분히 줄이지 못했어요. 다른 사진으로 해주세요");
+}
+
+const api = {
+  async uploadImage(blob, ext) {
+    const path = `${uuid()}.${ext}`;
+    if (DEMO) { demoImages.set(path, URL.createObjectURL(blob)); return path; }
+    const { error } = await db.storage.from(BUCKET).upload(path, blob, { contentType: blob.type, upsert: false });
+    if (error) throw new Error("사진 올리기 실패: " + error.message);
+    return path;
+  },
+  async removeImage(path) {
+    if (!path) return;
+    if (DEMO) { demoImages.delete(path); return; }
+    try { await db.storage.from(BUCKET).remove([path]); } catch {}
+  },
+  async status() {
+    if (DEMO) return { maintenance: !!demo.maintenance, message: demo.maintMsg || "" };
+    const { data, error } = await db.from("site_status").select("maintenance,message").eq("id", 1).maybeSingle();
+    if (error) return null;   // 수정 모드 SQL을 아직 안 돌렸으면 그냥 무시
+    return data;
+  },
+  async setMaintenance(pw, on, msg) {
+    if (DEMO) { demo.maintenance = on; demo.maintMsg = msg; return true; }
+    const { data, error } = await db.rpc("admin_set_maintenance", { p_admin: pw, p_on: on, p_message: msg });
+    if (error) throw error;
+    return data === true;
+  },
+  async mergeTag(pw, kind, from, to) {
+    if (DEMO) {
+      from = from.replace(/^#+|#+$/g, "").trim(); to = to.replace(/^#+|#+$/g, "").trim();
+      if (!tkey(from) || !tkey(to)) throw new Error("두 칸을 모두 채워주세요");
+      if (demo.aliases.some(a => a.kind === kind && a.alias_key === tkey(to))) throw new Error(`「${to}」는 이미 다른 태그로 합쳐져 있어요. 그 태그 이름으로 합쳐 주세요`);
+      demo.aliases.forEach(a => { if (a.kind === kind && tkey(a.target) === tkey(from)) a.target = to; });
+      if (tkey(from) !== tkey(to)) {
+        demo.aliases = demo.aliases.filter(a => !(a.kind === kind && a.alias_key === tkey(from)));
+        demo.aliases.push({ kind, alias_key: tkey(from), alias_text: from, target: to });
+      }
+      const field = kind === "genre" ? "genres" : "platforms"; let changed = 0;
+      demo.posts.forEach(p => { if (p[field].some(g => tkey(g) === tkey(from))) { changed++; p[field] = demoMap(kind, p[field].map(g => tkey(g) === tkey(from) ? to : g)); } });
+      return changed;
+    }
+    const { data, error } = await db.rpc("admin_merge_tag", { p_admin: pw, p_kind: kind, p_from: from, p_to: to });
+    if (error) throw error;
+    if (!data.ok) throw new Error("관리자 비밀번호를 다시 확인해주세요");
+    return data.changed;
+  },
+  async tagAliases(pw) {
+    if (DEMO) return demo.aliases;
+    const { data, error } = await db.rpc("admin_tag_aliases", { p_admin: pw });
+    if (error) throw error;
+    return data.ok ? data.aliases : [];
+  },
+  async unmergeTag(pw, kind, key) {
+    if (DEMO) { demo.aliases = demo.aliases.filter(a => !(a.kind === kind && a.alias_key === key)); return true; }
+    const { data, error } = await db.rpc("admin_unmerge_tag", { p_admin: pw, p_kind: kind, p_alias_key: key });
+    if (error) throw error;
+    return data === true;
+  },
+  async adminOrphans(pw) {
+    if (DEMO) {
+      const used = new Set(demo.posts.map(p => p.image_path).filter(Boolean));
+      return [...demoImages.keys()].filter(k => !used.has(k));
+    }
+    const { data, error } = await db.rpc("admin_orphan_images", { p_admin: pw });
+    if (error) throw error;
+    return data.ok ? data.names : null;
+  },
+  async load() {
+    if (DEMO) {
+      return { posts: demo.posts.filter(p => p.approved && !p.hidden && (!p.until || p.until >= ymd(new Date()))).map(strip), counts: new Map() };
+    }
+    // 남긴 사람 수는 공개하지 않음 (글쓴이만 비번으로 확인)
+    const p = await db.from("posts").select(COLS).order("created_at", { ascending: false }).limit(1000);
+    if (p.error) throw p.error;
+    return { posts: p.data, counts: new Map() };
+  },
+  async createPost(x) {
+    if (DEMO) {
+      const flagged = demoWords(x.nickname, x.body, x.genres, x.platforms);
+      const { password, handle, image, ...rest } = x;
+      rest.genres = demoMap("genre", rest.genres); rest.platforms = demoMap("platform", rest.platforms);
+      demo.posts.unshift({ ...rest, image_path: image || null, author_handle: handle, approved: false, flagged, id: ++demoSeq, created_at: new Date().toISOString(), edited_at: null, pw: password });
+      return flagged;
+    }
+    const { data, error } = await db.rpc("create_post", {
+      p_handle: x.handle, p_nickname: x.nickname, p_body: x.body, p_period: x.period, p_until: x.until, p_scope: x.scope, p_age: x.age, p_care: x.care,
+      p_orient: x.orient, p_genres: x.genres, p_platforms: x.platforms, p_password: x.password, p_image: x.image || null,
+    });
+    if (error) throw error;
+    return data.flagged || [];
+  },
+  async updatePost(id, x) {
+    if (DEMO) {
+      const p = demo.posts.find(p => p.id === id);
+      if (!p || p.pw !== x.password) return null;
+      const flagged = demoWords(x.nickname, x.body, x.genres, x.platforms);
+      const { password, handle, image, ...rest } = x;
+      rest.genres = demoMap("genre", rest.genres); rest.platforms = demoMap("platform", rest.platforms);
+      const old_image = p.image_path && p.image_path !== (image || null) ? p.image_path : null;
+      Object.assign(p, rest, { image_path: image || null, flagged, edited_at: new Date().toISOString(), approved: false, cleared: false });
+      return { flagged, old_image };
+    }
+    const { data, error } = await db.rpc("update_post", {
+      p_id: id, p_password: x.password,
+      p_nickname: x.nickname, p_body: x.body, p_period: x.period, p_until: x.until, p_scope: x.scope, p_age: x.age, p_care: x.care,
+      p_orient: x.orient, p_genres: x.genres, p_platforms: x.platforms, p_image: x.image || null,
+    });
+    if (error) throw error;
+    return data.ok ? { flagged: data.flagged || [], old_image: data.old_image || null } : null;
+  },
+  async deletePost(id, pw) {
+    if (DEMO) {
+      const i = demo.posts.findIndex(p => p.id === id);
+      if (i < 0 || (demo.posts[i].pw !== pw && pw !== demo.admin)) return false;
+      demo.posts.splice(i, 1); demo.comments = demo.comments.filter(c => c.post_id !== id); return true;
+    }
+    const { data, error } = await db.rpc("delete_post", { p_id: id, p_password: pw });
+    if (error) throw error;
+    return data === true;
+  },
+  async addComment(postId, handle, message) {
+    if (DEMO) {
+      if (demo.comments.some(c => c.post_id === postId && c.handle.toLowerCase() === handle.toLowerCase())) throw new Error("이미 이 글에 남긴 아이디예요");
+      const flagged = demoWords(message);
+      demo.comments.push({ id: ++demoSeq, post_id: postId, handle, message, approved: !flagged.length, flagged, created_at: new Date().toISOString() });
+      return flagged;
+    }
+    const { data, error } = await db.rpc("add_comment", { p_post_id: postId, p_handle: handle, p_message: message });
+    if (error) throw error;
+    return data.flagged || [];
+  },
+  async getComments(postId, pw) {
+    if (DEMO) {
+      const p = demo.posts.find(x => x.id === postId);
+      if (!p || p.pw !== pw) return null;
+      return demo.comments.filter(c => c.post_id === postId && c.approved !== false && !c.hidden);
+    }
+    const { data, error } = await db.rpc("get_comments", { p_post_id: postId, p_password: pw });
+    if (error) throw error;
+    return data.ok ? data.comments : null;
+  },
+  async adminComment(pw, id, approve) {
+    if (DEMO) {
+      if (approve) { const c = demo.comments.find(c => c.id === id); if (c) c.approved = true; }
+      else demo.comments = demo.comments.filter(c => c.id !== id);
+      return true;
+    }
+    const { data, error } = await db.rpc("admin_comment", { p_admin: pw, p_id: id, p_approve: approve });
+    if (error) throw error;
+    return data === true;
+  },
+  async adminApprove(pw, id) {
+    if (DEMO) { const p = demo.posts.find(p => p.id === id); if (pw !== demo.admin || !p) return false; p.approved = true; return true; }
+    const { data, error } = await db.rpc("admin_approve", { p_admin: pw, p_id: id });
+    if (error) throw error;
+    return data === true;
+  },
+  async addSuggestion(body) {
+    if (DEMO) { demo.suggestions.unshift({ id: ++demoSeq, body, created_at: new Date().toISOString() }); return; }
+    const { error } = await db.rpc("add_suggestion", { p_body: body });
+    if (error) throw error;
+  },
+  async adminDeleteSuggestion(pw, id) {
+    if (DEMO) { demo.suggestions = demo.suggestions.filter(x => x.id !== id); return true; }
+    const { data, error } = await db.rpc("admin_delete_suggestion", { p_admin: pw, p_id: id });
+    if (error) throw error;
+    return data === true;
+  },
+  async adminDashboard(pw) {
+    if (DEMO) {
+      if (pw !== demo.admin) return null;
+      return { pending: demo.posts.filter(p => !p.approved).map(({ pw, ...p }) => p),
+               pending_comments: demo.comments.filter(c => c.approved === false).map(c => ({ ...c, post_nickname: demo.posts.find(p => p.id === c.post_id)?.nickname })),
+               reports: demo.reports, suggestions: demo.suggestions, bans: demo.bans, words: [...demo.words].sort() };
+    }
+    const { data, error } = await db.rpc("admin_dashboard", { p_admin: pw });
+    if (error) throw error;
+    return data.ok ? data : null;
+  },
+  async reportPost(id, reason) {
+    if (DEMO) {
+      const p = demo.posts.find(p => p.id === id);
+      if (!p.cleared) p.hidden = true;
+      demo.reports.push({ id: ++demoSeq, kind: "post", target: id, snapshot: { nickname: p.nickname, author_handle: p.author_handle, body: p.body, cleared: !!p.cleared, image_path: p.image_path || null }, reason, created_at: new Date().toISOString(), can_ban: true });
+      return;
+    }
+    const { error } = await db.rpc("report_post", { p_post_id: id, p_reason: reason });
+    if (error) throw error;
+  },
+  async reportComment(id, pw, reason) {
+    if (DEMO) {
+      const c = demo.comments.find(c => c.id === id);
+      if (!c.cleared) c.hidden = true;
+      demo.reports.push({ id: ++demoSeq, kind: "comment", target: id, snapshot: { handle: c.handle, message: c.message, cleared: !!c.cleared }, reason, created_at: new Date().toISOString(), can_ban: true });
+      return true;
+    }
+    const { data, error } = await db.rpc("report_comment", { p_comment_id: id, p_password: pw, p_reason: reason });
+    if (error) throw error;
+    return data === true;
+  },
+  async resolveReport(pw, id, ban) {
+    if (DEMO) {
+      const r = demo.reports.find(r => r.id === id);
+      if (ban) {
+        if (r.kind === "post") demo.posts = demo.posts.filter(p => p.id !== r.target);
+        else demo.comments = demo.comments.filter(c => c.id !== r.target);
+        demo.bans.unshift({ id: ++demoSeq, note: r.kind === "post" ? `글: ${r.snapshot.nickname} @${r.snapshot.author_handle}` : `남긴 아이디: @${r.snapshot.handle}`, created_at: new Date().toISOString() });
+        demo.reports = demo.reports.filter(x => !(x.kind === r.kind && x.target === r.target));
+      } else {
+        const t = r.kind === "post" ? demo.posts.find(p => p.id === r.target) : demo.comments.find(c => c.id === r.target);
+        if (t) { t.hidden = false; t.cleared = true; }
+        demo.reports = demo.reports.filter(x => !(x.kind === r.kind && x.target === r.target));
+      }
+      return true;
+    }
+    const { data, error } = await db.rpc("admin_resolve_report", { p_admin: pw, p_id: id, p_ban: ban });
+    if (error) throw error;
+    return data === true;
+  },
+  async unban(pw, id) {
+    if (DEMO) { demo.bans = demo.bans.filter(b => b.id !== id); return true; }
+    const { data, error } = await db.rpc("admin_unban", { p_admin: pw, p_id: id });
+    if (error) throw error;
+    return data === true;
+  },
+  async addWord(pw, w) {
+    if (DEMO) { if (!demo.words.includes(w)) demo.words.push(w); return true; }
+    const { data, error } = await db.rpc("admin_add_word", { p_admin: pw, p_word: w });
+    if (error) throw error;
+    return data === true;
+  },
+  async deleteWord(pw, w) {
+    if (DEMO) { demo.words = demo.words.filter(x => x !== w); return true; }
+    const { data, error } = await db.rpc("admin_delete_word", { p_admin: pw, p_word: w });
+    if (error) throw error;
+    return data === true;
+  },
+  async deleteComment(id, pw) {
+    if (DEMO) { demo.comments = demo.comments.filter(c => c.id !== id); return true; }
+    const { data, error } = await db.rpc("delete_comment", { p_comment_id: id, p_password: pw });
+    if (error) throw error;
+    return data === true;
+  },
+};
+
+// 오류를 사람이 읽을 수 있는 말로. 알 수 없는 오류는 전부 "사이트 수정 중" 안내로 통일
+const MAINT_MSG = "사이트 수정 중이에요. 2~3분 후에 다시 시도해 주세요.";
+function errMsg(err) {
+  const m = (err && (err.message || err.error_description || err.msg)) || (typeof err === "string" ? err : "");
+  if (!m || /object Object|Failed to fetch|NetworkError|Load failed|permission denied|does not exist|schema cache|function .* not|JWT|fetch/i.test(m)) return MAINT_MSG;
+  return m;
+}
+
+function showMaint(title, msg) {
+  $("#maintTitle").textContent = title;
+  $("#maintMsg").textContent = msg || "2~3분 후에 새로고침해 주세요.";
+  $("#maint").hidden = false; $("#mainArea").hidden = true; $("#openWrite").hidden = true;
+}
+function hideMaint() { $("#maint").hidden = true; $("#mainArea").hidden = false; $("#openWrite").hidden = false; }
+
+async function load() {
+  let st = null;
+  try { st = await api.status(); } catch {}
+  if (st?.maintenance) { showMaint("사이트 수정 중이에요", st.message); return; }
+  try { ({ posts, counts } = await api.load()); hideMaint(); render(); }
+  catch (err) {
+    console.error(err);
+    showMaint("사이트 수정 중이에요", "2~3분 후에 새로고침해 주세요.");
+  }
+}
+$("#maintReload").addEventListener("click", () => location.reload());
+window.addEventListener("unhandledrejection", e => { console.error(e.reason); e.preventDefault(); notice(MAINT_MSG, true); });
+
+/* ── 제외하고 싶은 단어 (이 브라우저에만 저장) ── */
+const excl = {
+  list: (() => { try { return JSON.parse(localStorage.getItem("engchinso_exclude") || "[]"); } catch { return []; } })(),
+  peek: false,   // 잠깐 보기
+  save() { try { localStorage.setItem("engchinso_exclude", JSON.stringify(this.list)); } catch {} },
+};
+function isExcluded(p) {
+  if (excl.peek || !excl.list.length) return false;
+  // 닉네임·소개·장르·플랫폼: 단어가 들어 있기만 해도 숨김
+  const hay = norm([p.nickname, p.body, ...p.genres, ...p.platforms].join(" "));
+  // 상시/한정·성향·연령·배려리·주력 같은 고정 태그: 이름이 똑같을 때만 숨김 ("성인"이 "비성인"까지 숨기지 않게)
+  const fixed = new Set([p.period, ...p.scope, ...p.orient, p.age, showTag("age", p.age), showTag("care", p.care)].map(norm));
+  return excl.list.some(w => { const k = norm(w); return k && (hay.includes(k) || fixed.has(k)); });
+}
+function renderExcl() {
+  $("#exclNum").textContent = excl.list.length ? ` · ${excl.list.length}개` : "";
+  $("#exclList").innerHTML = excl.list.length
+    ? excl.list.map((w, i) => `<button type="button" class="chip" data-exdel="${i}">${esc(w)} ✕</button>`).join("")
+    : `<span class="hint">등록한 단어가 없어요</span>`;
+}
+
+/* ── 필터 ── */
+function matches(p, skip) {
+  if (isExcluded(p)) return false;
+  for (const g of Object.keys(filters)) {
+    if (g === skip || !filters[g].size) continue;
+    if (!tagsOf(p, g).some(t => filters[g].has(t))) return false;
+  }
+  if (query) {
+    const hay = [p.nickname, p.body, ...p.genres, ...p.platforms].join(" ").toLowerCase();
+    if (!hay.includes(query)) return false;
+  }
+  return true;
+}
+function renderPager(pages) {
+  if (pages <= 1) { $("#pager").innerHTML = ""; return; }
+  const nums = new Set([1, pages, page - 1, page, page + 1].filter(n => n >= 1 && n <= pages));
+  const list = [...nums].sort((a, b) => a - b);
+  let html = `<button data-page="${page - 1}" ${page === 1 ? "disabled" : ""} aria-label="이전">‹</button>`;
+  list.forEach((n, i) => {
+    if (i && n - list[i - 1] > 1) html += `<span class="gap">…</span>`;
+    html += `<button data-page="${n}" class="${n === page ? "on" : ""}">${n}</button>`;
+  });
+  html += `<button data-page="${page + 1}" ${page === pages ? "disabled" : ""} aria-label="다음">›</button>`;
+  $("#pager").innerHTML = html;
+}
+$("#pager").addEventListener("click", e => {
+  const b = e.target.closest("button[data-page]"); if (!b || b.disabled) return;
+  page = Number(b.dataset.page); render();
+  $("#count").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+
+function toggle(g, v) { filters[g].has(v) ? filters[g].delete(v) : filters[g].add(v); page = 1; render(); }
+
+// 직접 등록 태그: 키 → 표시 이름, 키 → 글 수
+function tagStats(g) {
+  const name = new Map(), n = new Map();
+  posts.forEach(p => p[FREE[g].field].forEach(t => {
+    const k = tkey(t); if (!name.has(k)) name.set(k, t); n.set(k, (n.get(k) || 0) + 1);
+  }));
+  return { name, n };
+}
+
+/* ── 그리기 ── */
+function render() {
+  const names = { genre: tagStats("genre").name, platform: tagStats("platform").name };
+
+  $("#filters").innerHTML = GROUPS.map(G => {
+    const pool = posts.filter(p => matches(p, G.key));
+    const n = new Map();
+    pool.forEach(p => new Set(tagsOf(p, G.key)).forEach(t => n.set(t, (n.get(t) || 0) + 1)));
+    const vals = G.fixed || [...new Set([...n.keys(), ...filters[G.key]])].sort((a, b) => (n.get(b) || 0) - (n.get(a) || 0));
+    if (!vals.length) return "";
+    // 장르·플랫폼은 많이 쓰인 순으로 10개만, 나머지는 더보기 (고른 태그는 항상 보이게)
+    let showVals = vals, moreBtn = "";
+    if (FREE[G.key] && vals.length > MORE_LIMIT) {
+      if (expanded[G.key]) moreBtn = `<button class="chip more" data-more="${G.key}">접기</button>`;
+      else {
+        showVals = vals.filter((v, i) => i < MORE_LIMIT || filters[G.key].has(v));
+        moreBtn = `<button class="chip more" data-more="${G.key}">+${vals.length - showVals.length} 더보기</button>`;
+      }
+    }
+    const chips = showVals.map(v => {
+      const label = FREE[G.key] ? "#" + (names[G.key].get(v) || v) : showTag(G.key, v);
+      return `<button class="chip ${filters[G.key].has(v) ? "on" : ""}" data-g="${G.key}" data-v="${esc(v)}">${esc(label)}<span class="n">${n.get(v) || 0}</span></button>`;
+    }).join("") + moreBtn;
+    return `<div class="frow"><div class="flabel">${G.label}</div><div class="chips">${chips}</div></div>`;
+  }).join("");
+
+  const all = posts.filter(p => matches(p));
+  const pages = Math.max(1, Math.ceil(all.length / PER_PAGE));
+  page = Math.min(Math.max(1, page), pages);
+  const shown = all.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+  renderPager(pages);
+  const active = Object.values(filters).some(s => s.size) || query;
+  const hiddenN = excl.list.length ? posts.filter(p => { const pk = excl.peek; excl.peek = false; const r = isExcluded(p); excl.peek = pk; return r; }).length : 0;
+  const total = posts.length - (excl.peek ? 0 : hiddenN);
+  $("#count").innerHTML = esc(active ? `${all.length}명 / 전체 ${total}명` : `전체 ${total}명`)
+    + (hiddenN ? ` <span class="exclinfo">· 제외 단어로 ${hiddenN}개 ${excl.peek ? "보는 중" : "숨김"}<button type="button" class="linkbtn" id="peekBtn">${excl.peek ? "다시 숨기기" : "잠깐 보기"}</button></span>` : "");
+  $("#clear").hidden = !active;
+
+  $("#list").innerHTML = shown.length ? shown.map(p => {
+    const tags = [
+      ["period", p.period, periodLabel(p)], ...p.scope.map(v => ["scope", v, v]),
+      ["age", p.age, showTag("age", p.age)], ["care", p.care, showTag("care", p.care)],
+      ...p.orient.map(o => ["orient", o, o]),
+      ...p.platforms.map(t => ["platform", tkey(t), "#" + t]),
+      ...p.genres.map(t => ["genre", tkey(t), "#" + t]),
+    ].map(([g, v, t]) => `<button class="chip" data-g="${g}" data-v="${esc(v)}">${esc(t)}</button>`).join("");
+    return `<article class="post">
+      <div class="phead"><span class="nick">${esc(p.nickname)}</span><span class="date">${fmtDate(p.created_at)}${p.edited_at ? " · 수정됨" : ""}</span></div>
+      <div class="body ${openBodies.has(p.id) ? "" : "clamp"}" data-body="${p.id}">${esc(p.body)}</div>
+      <button type="button" class="bodymore" data-bodymore="${p.id}" hidden>${openBodies.has(p.id) ? "접기" : "더보기"}</button>
+      ${p.image_path ? `<button class="pimg" data-zoom="${esc(imageUrl(p.image_path))}"><img src="${esc(imageUrl(p.image_path))}" alt="" loading="lazy"></button>` : ""}
+      <div class="chips">${tags}</div>
+      <div class="pact">
+        <button class="reply" data-cmt="${p.id}">내 아이디 남기기</button>
+        <span class="sp"></span>
+        <button class="del" data-edit="${p.id}">수정</button>
+        <button class="del" data-del="${p.id}">삭제</button>
+        <button class="del" data-report="${p.id}">신고</button>
+      </div>
+    </article>`;
+  }).join("") : `<div class="empty">${posts.length ? "조건에 맞는 글이 없어요" : "아직 글이 없어요. 첫 글을 올려보세요!"}</div>`;
+  // 5줄 넘는 글만 더보기 버튼 보이기
+  document.querySelectorAll("[data-bodymore]").forEach(btn => {
+    const id = Number(btn.dataset.bodymore);
+    const el = document.querySelector(`[data-body="${id}"]`);
+    btn.hidden = !(openBodies.has(id) || el.scrollHeight > el.clientHeight + 2);
+  });
+}
+
+function renderComments(list, lastSeenId) {
+  $("#clist").innerHTML = list.length ? list.map(c => `<li>
+      <div class="who">
+        <a href="https://x.com/${encodeURIComponent(c.handle)}" target="_blank" rel="noopener">@${esc(c.handle)}</a>${c.id > lastSeenId ? `<span class="newdot">NEW</span>` : ""}
+        ${c.message ? `<div class="msg">${esc(c.message)}</div>` : ""}
+        <div class="when">${fmtDate(c.created_at)}</div>
+      </div>
+      <button class="del" data-creport="${c.id}">신고</button>
+      <button class="del" data-cdel="${c.id}">지우기</button>
+    </li>`).join("") : `<li><span class="when">아직 남긴 사람이 없어요</span></li>`;
+}
+
+// 열람 성공: NEW 표시 기준은 "지난번에 열었을 때"로 두고, 기록은 지금 걸로 갱신
+let viewSeenId = 0;
+function showComments(list, keepBaseline) {
+  if (!keepBaseline) viewSeenId = seen.get(curPost.id)?.maxId ?? 0;
+  renderComments(list, viewSeenId);
+  seen.set(curPost.id, { maxId: Math.max(0, ...list.map(c => c.id)), count: list.length });
+  render();
+}
+
+/* ── 글쓰기 / 수정 창 ── */
+function parseTags(s, max) {
+  const done = new Set(), out = [];
+  for (let t of s.split(/[#,，\n]/)) {
+    t = t.trim();
+    if (!t || done.has(tkey(t))) continue;
+    done.add(tkey(t)); out.push(t.slice(0, 30));
+  }
+  return out.slice(0, max);
+}
+
+function renderSuggest(g) {
+  const { name, n } = tagStats(g);
+  const picked = new Set(parseTags($("#f-" + g).value, 99).map(tkey));
+  const keys = [...name.keys()].filter(k => !picked.has(k)).sort((a, b) => n.get(b) - n.get(a)).slice(0, 30);
+  document.querySelector(`[data-suggest=${g}]`).innerHTML = keys.length
+    ? `<span class="hint">이미 있는 태그 (누르면 추가)</span>` +
+      keys.map(k => `<button type="button" class="chip" data-add="${esc(name.get(k))}">#${esc(name.get(k))}</button>`).join("")
+    : "";
+}
+
+function syncUntil() {
+  const on = $("#writeForm").period.value === "한정";
+  $("#untilBox").hidden = !on;
+  $("#f-until").required = on;
+}
+document.querySelectorAll("[name=period]").forEach(r => r.addEventListener("change", syncUntil));
+
+// 글쓰기 창의 사진 상태: imgOld = 원래 붙어 있던 사진, imgNew = 새로 고른 사진, imgCleared = 사진 빼기
+let imgOld = null, imgNew = null, imgCleared = false;
+function renderImg() {
+  const src = imgNew ? imgNew.url : (imgOld && !imgCleared ? imageUrl(imgOld) : "");
+  $("#imgPreview").hidden = !src; if (src) $("#imgPreview").src = src;
+  $("#imgRemove").hidden = !src;
+}
+$("#f-image").addEventListener("change", async e => {
+  const file = e.target.files[0]; if (!file) return;
+  $("#writeErr").textContent = "";
+  try {
+    const r = await compressImage(file);
+    if (imgNew) URL.revokeObjectURL(imgNew.url);
+    imgNew = { ...r, url: URL.createObjectURL(r.blob) }; imgCleared = false; renderImg();
+  } catch (err) { $("#writeErr").textContent = errMsg(err); }
+  e.target.value = "";
+});
+$("#imgRemove").addEventListener("click", () => {
+  if (imgNew) { URL.revokeObjectURL(imgNew.url); imgNew = null; } else imgCleared = true;
+  renderImg();
+});
+
+let editPw = null;   // 수정 전에 확인한 비밀번호
+function openWrite(post, pw) {
+  const f = $("#writeForm");
+  f.reset(); $("#writeErr").textContent = "";
+  editPw = post ? pw : null;
+  $("#pwField").hidden = !!post;
+  $("#f-pw").required = !post;
+  editingId = post ? post.id : null;
+  $("#writeTitle").textContent = post ? "글 수정" : "엥친소 글쓰기";
+  $("#handleField").hidden = !!post;
+  $("#f-handle").required = !post;
+  $("#writeLead").textContent = post ? "수정하면 관리자가 다시 승인할 때까지 글이 잠깐 내려가요."
+    : "관리자 승인 후에 올라가요. 관심 있는 사람이 남긴 아이디를 내가 비번으로 열어보는 방식이에요.";
+  $("#writeSubmit").textContent = post ? "수정하기" : "올리기";
+  $("#pwHint").textContent = post ? "글 쓸 때 정한 비밀번호를 넣어주세요"
+                                  : "글 수정, 남긴 아이디 보기, 글 삭제에 써요. 잊어버리면 셋 다 못 해요";
+  imgOld = post?.image_path || null; imgNew = null; imgCleared = false; $("#f-image").value = ""; renderImg();
+  if (post) {
+    $("#f-nick").value = post.nickname;
+    $("#f-body").value = post.body;
+    f.querySelector(`[name=period][value="${post.period}"]`).checked = true;
+    $("#f-until").value = post.until || "";
+    f.querySelectorAll("[name=scope]").forEach(x => x.checked = post.scope.includes(x.value));
+    f.querySelector(`[name=age][value="${post.age}"]`).checked = true;
+    f.querySelector(`[name=care][value="${post.care}"]`).checked = true;
+    f.querySelectorAll("[name=orient]").forEach(x => x.checked = post.orient.includes(x.value));
+    $("#f-genre").value = post.genres.map(t => "#" + t).join(" ");
+    $("#f-platform").value = post.platforms.map(t => "#" + t).join(" ");
+  }
+  Object.keys(FREE).forEach(renderSuggest);
+  const today = new Date();
+  $("#f-until").min = ymd(today);
+  $("#f-until").max = ymd(new Date(today.getTime() + 180 * 864e5));
+  syncUntil();
+  $("#writeDlg").showModal();
+}
+
+/* ── 이벤트 ── */
+document.addEventListener("click", async e => {
+  const t = e.target;
+
+  const add = t.closest("[data-add]");
+  if (add) {
+    const g = add.closest("[data-suggest]").dataset.suggest, inp = $("#f-" + g);
+    inp.value = (inp.value.trim() ? inp.value.trim() + " " : "") + "#" + add.dataset.add;
+    renderSuggest(g); return;
+  }
+
+  const zoom = t.closest("[data-zoom]");
+  if (zoom) { $("#zoomImg").src = zoom.dataset.zoom; $("#zoomDlg").showModal(); return; }
+  if (t.closest("#zoomDlg")) { $("#zoomDlg").close(); return; }
+
+  const bm = t.closest("[data-bodymore]");
+  if (bm) {
+    const id = Number(bm.dataset.bodymore);
+    openBodies.has(id) ? openBodies.delete(id) : openBodies.add(id);
+    const el = document.querySelector(`[data-body="${id}"]`);
+    el.classList.toggle("clamp", !openBodies.has(id));
+    bm.textContent = openBodies.has(id) ? "접기" : "더보기";
+    return;
+  }
+
+  const more = t.closest("[data-more]");
+  if (more) { expanded[more.dataset.more] = !expanded[more.dataset.more]; render(); return; }
+
+  const chip = t.closest(".chip[data-g]");
+  if (chip) { toggle(chip.dataset.g, chip.dataset.v); if (!chip.closest(".filters")) scrollTo({ top: 0, behavior: "smooth" }); return; }
+
+  const cmt = t.closest("[data-cmt]");
+  if (cmt) {
+    curPost = posts.find(p => p.id === Number(cmt.dataset.cmt));
+    authorPw = null;
+    $("#cmtTitle").textContent = `${curPost.nickname}님에게 아이디 남기기`;
+    ["#cmtErr", "#cmtOk", "#authorErr"].forEach(s => $(s).textContent = "");
+    $("#cmtForm").reset(); $("#a-pw").value = ""; $("#clist").innerHTML = "";
+    $("#authorBox").open = false;
+    $("#cmtDlg").showModal(); return;
+  }
+
+  const edit = t.closest("[data-edit]");
+  if (edit) {
+    curPost = posts.find(p => p.id === Number(edit.dataset.edit));
+    $("#e-pw").value = ""; $("#editPwErr").textContent = "";
+    $("#editPwDlg").showModal(); return;
+  }
+
+  const del = t.closest("[data-del]");
+  if (del) { curPost = posts.find(p => p.id === Number(del.dataset.del)); $("#d-pw").value = ""; $("#delErr").textContent = ""; $("#delDlg").showModal(); return; }
+
+  const rp = t.closest("[data-report]");
+  if (rp) { openReport("post", Number(rp.dataset.report), posts.find(p => p.id === Number(rp.dataset.report)).nickname + "님 글 신고"); return; }
+  const crp = t.closest("[data-creport]");
+  if (crp && authorPw) { openReport("comment", Number(crp.dataset.creport), "남긴 아이디 신고"); return; }
+
+  const cdel = t.closest("[data-cdel]");
+  if (cdel && authorPw) {
+    cdel.disabled = true;
+    try {
+      if (await api.deleteComment(Number(cdel.dataset.cdel), authorPw)) {
+        const list = await api.getComments(curPost.id, authorPw) || [];
+        ({ posts, counts } = await api.load());
+        showComments(list, true);
+      }
+    } catch (err) { $("#authorErr").textContent = errMsg(err); cdel.disabled = false; }
+    return;
+  }
+
+  const close = t.closest("[data-close]");
+  if (close) close.closest("dialog").close();
+});
+
+$("#openExcl").addEventListener("click", () => { renderExcl(); $("#excl-in").value = ""; $("#exclDlg").showModal(); });
+$("#exclForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const w = $("#excl-in").value.trim().replace(/^#/, "");
+  if (!norm(w) || excl.list.some(x => norm(x) === norm(w))) { $("#excl-in").value = ""; return; }
+  excl.list.push(w); excl.save(); $("#excl-in").value = ""; page = 1;
+  renderExcl(); render();
+});
+$("#exclList").addEventListener("click", e => {
+  const b = e.target.closest("[data-exdel]"); if (!b) return;
+  excl.list.splice(Number(b.dataset.exdel), 1); excl.save(); renderExcl(); render();
+});
+$("#count").addEventListener("click", e => {
+  if (!e.target.closest("#peekBtn")) return;
+  excl.peek = !excl.peek; page = 1; render();
+});
+renderExcl();
+
+$("#q").addEventListener("input", e => { query = e.target.value.trim().toLowerCase(); page = 1; render(); });
+$("#clear").addEventListener("click", () => { Object.values(filters).forEach(s => s.clear()); query = ""; $("#q").value = ""; page = 1; render(); });
+$("#openWrite").addEventListener("click", () => openWrite(null));
+Object.keys(FREE).forEach(g => $("#f-" + g).addEventListener("input", () => renderSuggest(g)));
+
+$("#writeForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target;
+  const post = {
+    nickname: $("#f-nick").value.trim(), body: $("#f-body").value.trim(),
+    period: f.period.value, until: f.period.value === "한정" ? ($("#f-until").value || null) : null, scope: [...f.querySelectorAll("[name=scope]:checked")].map(x => x.value), age: f.age.value, care: f.care.value,
+    orient: [...f.querySelectorAll("[name=orient]:checked")].map(x => x.value),
+    genres: parseTags($("#f-genre").value, FREE.genre.max),
+    platforms: parseTags($("#f-platform").value, FREE.platform.max),
+    password: editingId ? editPw : $("#f-pw").value,
+  };
+  if (!post.nickname || !post.body) { $("#writeErr").textContent = "닉네임과 소개를 채워주세요"; return; }
+  if (!post.scope.length) { $("#writeErr").textContent = "성향을 하나 이상 골라주세요"; return; }
+  if (post.period === "한정" && !post.until) { $("#writeErr").textContent = "한정은 마감일을 정해주세요"; return; }
+  if (!editingId) {
+    post.handle = $("#f-handle").value.trim().replace(/^@/, "");
+    if (!HANDLE_RE.test(post.handle)) { $("#writeErr").textContent = "X 아이디는 영문, 숫자, _ 만 15자까지"; return; }
+  }
+  $("#writeSubmit").disabled = true;
+  let uploaded = null;
+  try {
+    if (imgNew) { $("#writeSubmit").textContent = "사진 올리는 중…"; uploaded = await api.uploadImage(imgNew.blob, imgNew.ext); }
+    post.image = uploaded || (imgCleared ? null : imgOld);
+    let flagged;
+    if (editingId) {
+      const r = await api.updatePost(editingId, post);
+      if (!r) { await api.removeImage(uploaded); $("#writeErr").textContent = "비밀번호가 맞지 않아요"; return; }
+      flagged = r.flagged;
+      await api.removeImage(r.old_image);   // 바뀌거나 뺀 예전 사진 지우기
+    } else {
+      flagged = await api.createPost(post);
+    }
+    uploaded = null;
+    if (flagged.length) notice(`금칙어(${flagged.join(", ")})가 있어서 관리자 승인 후 글이 올라갑니다`, true);
+    else notice(editingId ? "수정됐어요. 관리자가 다시 승인하면 올라가요." : "글이 접수됐어요! 관리자가 승인하면 올라가요.");
+    $("#writeDlg").close(); await load();
+  } catch (err) { await api.removeImage(uploaded); $("#writeErr").textContent = errMsg(err); }
+  finally { $("#writeSubmit").disabled = false; $("#writeSubmit").textContent = editingId ? "수정하기" : "올리기"; }
+});
+
+$("#cmtForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("#cmtErr").textContent = ""; $("#cmtOk").textContent = "";
+  const handle = $("#c-handle").value.trim().replace(/^@/, "");
+  if (!HANDLE_RE.test(handle)) { $("#cmtErr").textContent = "X 아이디는 영문, 숫자, _ 만 15자까지"; return; }
+  $("#cmtSubmit").disabled = true;
+  try {
+    const flagged = await api.addComment(curPost.id, handle, $("#c-msg").value.trim());
+    e.target.reset();
+    if (flagged.length) $("#cmtErr").textContent = `금칙어(${flagged.join(", ")})가 있어서 관리자 승인 후 글쓴이에게 전달됩니다`;
+    else $("#cmtOk").textContent = "남겼어요! 글쓴이가 확인하면 찾아올 거예요";
+    load();
+  } catch (err) { $("#cmtErr").textContent = errMsg(err); }
+  finally { $("#cmtSubmit").disabled = false; }
+});
+
+$("#openForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("#authorErr").textContent = "";
+  const pw = $("#a-pw").value;
+  try {
+    const list = await api.getComments(curPost.id, pw);
+    if (!list) { $("#authorErr").textContent = "비밀번호가 맞지 않아요"; return; }
+    authorPw = pw;
+    ({ posts, counts } = await api.load());
+    showComments(list, false);
+  } catch (err) { $("#authorErr").textContent = errMsg(err); }
+});
+
+$("#editPwForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const pw = $("#e-pw").value;
+  $("#editPwBtn").disabled = true; $("#editPwErr").textContent = "";
+  try {
+    // 비밀번호 확인 (글쓴이 비번이 맞을 때만 열림)
+    if (!await api.getComments(curPost.id, pw)) { $("#editPwErr").textContent = "비밀번호가 맞지 않아요"; return; }
+    $("#editPwDlg").close();
+    openWrite(curPost, pw);
+  } catch (err) { $("#editPwErr").textContent = errMsg(err); }
+  finally { $("#editPwBtn").disabled = false; }
+});
+
+$("#delForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  try {
+    if (!await api.deletePost(curPost.id, $("#d-pw").value)) { $("#delErr").textContent = "비밀번호가 맞지 않아요"; return; }
+    await api.removeImage(curPost.image_path);
+    seen.drop(curPost.id);
+    $("#delDlg").close(); await load();
+  } catch (err) { $("#delErr").textContent = errMsg(err); }
+});
+
+function notice(msg, warn) {
+  const n = $("#notice"); n.textContent = msg; n.hidden = false;
+  n.classList.toggle("warn", !!warn);
+  scrollTo({ top: 0, behavior: "smooth" });
+  clearTimeout(notice.t); notice.t = setTimeout(() => n.hidden = true, 8000);
+}
+
+/* ── 신고 ── */
+let reportTarget = null;
+function openReport(kind, id, title) {
+  reportTarget = { kind, id };
+  $("#repTitle").textContent = title;
+  $("#repForm").reset(); $("#repErr").textContent = ""; $("#repOk").textContent = "";
+  $("#repSubmit").disabled = false;
+  $("#repDlg").showModal();
+}
+$("#repForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("#repErr").textContent = "";
+  const reason = $("#rep-reason").value.trim();
+  $("#repSubmit").disabled = true;
+  try {
+    if (reportTarget.kind === "post") await api.reportPost(reportTarget.id, reason);
+    else if (!await api.reportComment(reportTarget.id, authorPw, reason)) throw new Error("비밀번호를 다시 확인해주세요");
+    $("#repOk").textContent = "신고했어요. 관리자가 확인할게요";
+    if (reportTarget.kind === "post") await load();
+    else { const list = await api.getComments(curPost.id, authorPw) || []; ({ posts, counts } = await api.load()); showComments(list, true); }
+  } catch (err) { $("#repErr").textContent = errMsg(err); $("#repSubmit").disabled = false; }
+});
+
+/* ── 관리자 ── */
+let adminPw = null;
+// 되돌릴 수 없는 버튼은 3초 안에 한 번 더 눌러야 실행
+let armed = { key: null, at: 0 };
+function confirmTwice(key, msg, el = $("#adminErr")) {
+  if (armed.key === key && Date.now() - armed.at < 3000) { armed = { key: null, at: 0 }; return true; }
+  armed = { key, at: Date.now() }; el.textContent = msg;
+  return false;
+}
+const cnt = n => n ? `${n}` : "";
+
+let lastDash = null;
+async function loadAdmin() {
+  const d = await api.adminDashboard(adminPw);
+  lastDash = d;
+  if (!d) { adminPw = null; $("#adminErr").textContent = "관리자 비밀번호가 맞지 않아요"; $("#adminBody").hidden = true; return; }
+  $("#adminErr").textContent = "";
+  $("#adminBody").hidden = false;
+
+  $("#cntPend").textContent = cnt(d.pending.length);
+  $("#pendList").innerHTML = d.pending.length ? d.pending.map(p => `<div class="pend">
+      <b>${esc(p.nickname)}</b>
+      <a href="https://x.com/${encodeURIComponent(p.author_handle)}" target="_blank" rel="noopener" style="color:var(--accent);margin-left:6px">@${esc(p.author_handle)}</a>
+      <div class="meta">${fmtDate(p.created_at)}${p.edited_at ? " · 수정됨" : ""} · ${[periodLabel(p), ...p.scope, showTag("age", p.age), showTag("care", p.care), ...p.orient, ...p.platforms.map(t => "#" + t), ...p.genres.map(t => "#" + t)].map(esc).join(" ")}</div>
+      ${p.flagged?.length ? `<div class="meta" style="color:var(--new)">금칙어: ${p.flagged.map(esc).join(", ")}</div>` : ""}
+      <div class="body" style="margin:4px 0">${esc(p.body)}</div>
+      ${p.image_path ? `<img class="thumb" src="${esc(imageUrl(p.image_path))}" data-zoom="${esc(imageUrl(p.image_path))}" alt="">` : ""}
+      <div class="acts">
+        <button class="btn ghost sm" data-reject="${p.id}">거절</button>
+        <button class="btn sm" data-approve="${p.id}">승인</button>
+      </div></div>`).join("") : `<p class="hint">대기 중인 글이 없어요</p>`;
+
+  const pc = d.pending_comments || [];
+  $("#cntPc").textContent = cnt(pc.length);
+  $("#pcList").innerHTML = pc.length ? pc.map(c => `<div class="pend">
+      <b>${esc(c.post_nickname || "")}</b>님 글에 남긴 아이디 · <a href="https://x.com/${encodeURIComponent(c.handle)}" target="_blank" rel="noopener" style="color:var(--accent)">@${esc(c.handle)}</a>
+      <div class="meta" style="color:var(--new)">금칙어: ${(c.flagged || []).map(esc).join(", ")}</div>
+      <div class="quote">${esc(c.message)}</div>
+      <div class="acts">
+        <button class="btn ghost sm" data-cno="${c.id}">거절</button>
+        <button class="btn sm" data-cok="${c.id}">전달</button>
+      </div></div>`).join("") : `<p class="hint">대기 중인 한마디가 없어요</p>`;
+
+  $("#cntRep").textContent = cnt(d.reports.length);
+  $("#repList").innerHTML = d.reports.length ? d.reports.map(r => {
+    const s = r.snapshot;
+    const what = r.kind === "post"
+      ? `<b>글</b> · ${esc(s.nickname)} <a href="https://x.com/${encodeURIComponent(s.author_handle)}" target="_blank" rel="noopener" style="color:var(--accent)">@${esc(s.author_handle)}</a><div class="quote">${esc(s.body)}</div>${s.image_path ? `<img class="thumb" src="${esc(imageUrl(s.image_path))}" data-zoom="${esc(imageUrl(s.image_path))}" alt="">` : ""}`
+      : `<b>남긴 아이디</b> · <a href="https://x.com/${encodeURIComponent(s.handle)}" target="_blank" rel="noopener" style="color:var(--accent)">@${esc(s.handle)}</a>${s.message ? `<div class="quote">${esc(s.message)}</div>` : ""}`;
+    return `<div class="pend">${what}
+      <div class="meta">${fmtDate(r.created_at)} · 이유: ${esc(r.reason || "없음")}</div>
+      ${s.cleared ? `<div class="meta" style="color:var(--accent)">전에 문제없음으로 복구한 대상이라 숨기지 않고 그대로 두었어요</div>` : ""}
+      <div class="acts">
+        <button class="btn ghost sm" data-dismiss="${r.id}">문제없음 (복구)</button>
+        <button class="btn sm" data-ban="${r.id}">${r.can_ban ? "지우고 차단" : "지우기"}</button>
+      </div></div>`;
+  }).join("") : `<p class="hint">들어온 신고가 없어요</p>`;
+
+  $("#cntSug").textContent = cnt(d.suggestions.length);
+  $("#sugList").innerHTML = d.suggestions.length ? d.suggestions.map(x => `<div class="pend">
+      <div class="body" style="margin:0">${esc(x.body)}</div>
+      <div class="acts" style="justify-content:space-between;align-items:center">
+        <span class="hint" style="margin:0">${fmtDate(x.created_at)}</span>
+        <button class="btn ghost sm" data-sdel="${x.id}">지우기</button>
+      </div></div>`).join("") : `<p class="hint">받은 건의가 없어요</p>`;
+
+  $("#cntBan").textContent = cnt(d.bans.length);
+  $("#banList").innerHTML = d.bans.length ? d.bans.map(b => `<div class="pend" style="display:flex;align-items:center;gap:8px">
+      <div style="flex:1;min-width:0"><div style="font-size:14px">${esc(b.note || "차단됨")}</div><div class="hint" style="margin:0">${fmtDate(b.created_at)}</div></div>
+      <button class="btn ghost sm" data-unban="${b.id}">해제</button></div>`).join("") : `<p class="hint">차단한 사람이 없어요</p>`;
+
+  const st = await api.status();
+  const on = !!st?.maintenance;
+  $("#maintState").textContent = st ? (on ? "· 켜짐" : "· 꺼짐") : "· SQL 필요";
+  $("#maintBtn").textContent = on ? "끄기" : "켜기";
+  $("#maintBtn").dataset.on = on ? "1" : "";
+  if (on && !$("#maint-msg").value) $("#maint-msg").value = st.message || "";
+  renderMergeTags();
+  const aliases = await api.tagAliases(adminPw);
+  $("#aliasList").innerHTML = aliases.length
+    ? `<span class="hint" style="width:100%;margin:0">합친 기록 (✕를 두 번 누르면 풀려요. 이미 바뀐 글은 그대로예요)</span>` +
+      aliases.map(a => `<button type="button" class="chip" data-unmerge="${esc(a.kind)}|${esc(a.alias_key)}">${a.kind === "genre" ? "장르" : "플랫폼"} · ${esc(a.alias_text)} → ${esc(a.target)} ✕</button>`).join("")
+    : "";
+  $("#wordList").innerHTML = d.words.map(w => `<button type="button" class="chip" data-word="${esc(w)}">${esc(w)} ✕</button>`).join("") || `<span class="hint">없음</span>`;
+}
+
+$("#adminBody").addEventListener("click", async e => {
+  if (!adminPw) return;
+  const um = e.target.closest("button[data-unmerge]");
+  if (um) {
+    const [kind, key] = um.dataset.unmerge.split("|");
+    if (!confirmTwice("um" + um.dataset.unmerge, "합친 기록을 풀어요. 한 번 더 누르면 풀려요", $("#mergeMsg"))) return;
+    try { await api.unmergeTag(adminPw, kind, key); await loadAdmin(); } catch (err) { $("#adminErr").textContent = errMsg(err); }
+    return;
+  }
+  const b = e.target.closest("button[data-cok],button[data-cno],button[data-approve],button[data-reject],button[data-dismiss],button[data-ban],button[data-sdel],button[data-unban],button[data-word]");
+  if (!b) return;
+  const ds = b.dataset;
+  try {
+    if (ds.cok) await api.adminComment(adminPw, Number(ds.cok), true);
+    else if (ds.cno) { if (!confirmTwice("cn" + ds.cno, "거절하면 남긴 아이디가 지워져요. 한 번 더 누르면 거절돼요")) return; await api.adminComment(adminPw, Number(ds.cno), false); }
+    else if (ds.approve) await api.adminApprove(adminPw, Number(ds.approve));
+    else if (ds.reject) {
+      if (!confirmTwice("rj" + ds.reject, "거절하면 글과 사진이 지워져요. 한 번 더 누르면 거절돼요")) return;
+      const p = lastDash?.pending.find(x => x.id === Number(ds.reject));
+      if (await api.deletePost(Number(ds.reject), adminPw)) await api.removeImage(p?.image_path);
+    }
+    else if (ds.dismiss) await api.resolveReport(adminPw, Number(ds.dismiss), false);
+    else if (ds.ban) {
+      if (!confirmTwice("ban" + ds.ban, "내용을 지우고 그 사람을 차단해요. 한 번 더 누르면 실행돼요")) return;
+      const r = lastDash?.reports.find(x => x.id === Number(ds.ban));
+      if (await api.resolveReport(adminPw, Number(ds.ban), true)) await api.removeImage(r?.snapshot?.image_path);
+    }
+    else if (ds.sdel) await api.adminDeleteSuggestion(adminPw, Number(ds.sdel));
+    else if (ds.unban) await api.unban(adminPw, Number(ds.unban));
+    else if (ds.word) { if (!confirmTwice("w" + ds.word, `"${ds.word}" 를 금칙어에서 빼요. 한 번 더 누르면 빠져요`, $("#wordMsg"))) return; await api.deleteWord(adminPw, ds.word); }
+    await loadAdmin(); await load();
+  } catch (err) { $("#adminErr").textContent = errMsg(err); }
+});
+$("#maintForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!adminPw) return;
+  const turnOn = !$("#maintBtn").dataset.on;
+  try {
+    if (!await api.setMaintenance(adminPw, turnOn, $("#maint-msg").value.trim())) { $("#adminErr").textContent = "관리자 비밀번호를 다시 확인해주세요"; return; }
+    if (!turnOn) $("#maint-msg").value = "";
+    await loadAdmin(); await load();
+  } catch (err) { $("#adminErr").textContent = errMsg(err); }
+});
+
+function renderMergeTags() {
+  const { name } = tagStats($("#m-kind").value);
+  $("#m-tags").innerHTML = [...name.values()].sort().map(t => `<option value="${esc(t)}">`).join("");
+}
+$("#m-kind").addEventListener("change", renderMergeTags);
+$("#mergeForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!adminPw) return;
+  const kind = $("#m-kind").value, from = $("#m-from").value.trim(), to = $("#m-to").value.trim();
+  if (!from || !to) { $("#mergeMsg").textContent = "두 칸을 모두 채워주세요"; return; }
+  if (!confirmTwice("mg" + kind + from + to, `「${from}」를 「${to}」로 합쳐요. 한 번 더 누르면 합쳐져요`, $("#mergeMsg"))) return;
+  try {
+    const n = await api.mergeTag(adminPw, kind, from, to);
+    $("#mergeMsg").textContent = `합쳤어요! 글 ${n}개가 바뀌었어요`;
+    $("#m-from").value = ""; $("#m-to").value = "";
+    await load(); await loadAdmin();
+  } catch (err) { $("#mergeMsg").textContent = errMsg(err); }
+});
+$("#orphanBtn").addEventListener("click", async () => {
+  if (!adminPw) return;
+  $("#orphanMsg").textContent = "확인 중…";
+  try {
+    const names = await api.adminOrphans(adminPw);
+    if (!names) { $("#orphanMsg").textContent = "관리자 비밀번호를 다시 확인해주세요"; return; }
+    for (const n of names) await api.removeImage(n);
+    $("#orphanMsg").textContent = names.length ? `${names.length}장 정리했어요` : "정리할 사진이 없어요";
+  } catch (err) { $("#orphanMsg").textContent = errMsg(err); }
+});
+$("#wordForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const w = $("#word-in").value.trim(); if (!w || !adminPw) return;
+  try { await api.addWord(adminPw, w); $("#word-in").value = ""; await loadAdmin(); }
+  catch (err) { $("#adminErr").textContent = errMsg(err); }
+});
+$("#openAdmin").addEventListener("click", () => {
+  $("#adminErr").textContent = ""; $("#adm-pw").value = "";
+  $("#adminDlg").showModal();
+  if (adminPw) loadAdmin(); else $("#adminBody").hidden = true;
+});
+$("#adminForm").addEventListener("submit", async e => {
+  e.preventDefault(); adminPw = $("#adm-pw").value;
+  try { await loadAdmin(); } catch (err) { $("#adminErr").textContent = errMsg(err); }
+});
+
+$("#openSuggest").addEventListener("click", () => {
+  $("#sugForm").reset(); $("#sugErr").textContent = ""; $("#sugOk").textContent = "";
+  $("#sugDlg").showModal();
+});
+$("#sugForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("#sugErr").textContent = ""; $("#sugOk").textContent = "";
+  const body = $("#sug-body").value.trim();
+  if (!body) return;
+  $("#sugSubmit").disabled = true;
+  try { await api.addSuggestion(body); e.target.reset(); $("#sugOk").textContent = "보냈어요! 고마워요"; }
+  catch (err) { $("#sugErr").textContent = errMsg(err); }
+  finally { $("#sugSubmit").disabled = false; }
+});
+$("#openUpd").addEventListener("click", () => {
+  $("#updList").innerHTML = UPDATES.map(u => `<li><span class="d">${esc(u.date)}</span>${esc(u.text)}</li>`).join("");
+  $("#updDlg").showModal();
+});
+$("#openHelp").addEventListener("click", () => { const d = $("#helpDlg"); d.showModal(); d.querySelector("[data-close]").blur(); d.scrollTop = 0; });
+
+$("#demoNote").hidden = !DEMO;
+load();
+</script>
+</body>
+</html>
