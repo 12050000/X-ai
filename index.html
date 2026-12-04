@@ -394,6 +394,21 @@
       <h2 class="sec">신고<span class="cnt" id="cntRep"></span></h2><div id="repList"></div>
       <h2 class="sec">건의함<span class="cnt" id="cntSug"></span></h2><div id="sugList"></div>
       <h2 class="sec">차단 목록<span class="cnt" id="cntBan"></span></h2><div id="banList"></div>
+      <h2 class="sec">글 비밀번호 재설정</h2>
+      <p class="hint" style="margin:0 0 6px">비번을 잊은 글쓴이를 위해 새 비밀번호를 정해줘요. 바꾸기 전에 글의 X 아이디로 DM해서 본인인지 꼭 확인해 주세요.</p>
+      <form class="inline" id="pwFindForm" style="margin-top:0">
+        <input type="text" id="pwq" placeholder="닉네임, X 아이디, 소개글로 찾기">
+        <button class="btn sm" type="submit">찾기</button>
+      </form>
+      <div id="pwResults"></div>
+      <form id="pwResetForm" hidden style="margin-top:8px">
+        <div class="hint" id="pwTarget" style="margin-bottom:4px"></div>
+        <div class="inline" style="margin-top:0">
+          <input type="text" id="pwNew" minlength="4" placeholder="새 비밀번호 (4자 이상)" autocomplete="off">
+          <button class="btn sm" type="submit">바꾸기</button>
+        </div>
+      </form>
+      <div class="hint" id="pwResetMsg"></div>
       <h2 class="sec">태그 합치기</h2>
       <p class="hint" style="margin:0 0 6px">같은 장르나 플랫폼이 다르게 적혀 있을 때 하나로 합쳐요. 이미 올라간 글이 한 번에 바뀌고, 앞으로 옛 이름으로 쓰는 글도 자동으로 바뀌어요. 띄어쓰기·대소문자만 다른 표기 통일에도 쓸 수 있어요.</p>
       <form class="mergeform" id="mergeForm">
@@ -604,6 +619,22 @@ const api = {
   async setMaintenance(pw, on, msg) {
     if (DEMO) { demo.maintenance = on; demo.maintMsg = msg; return true; }
     const { data, error } = await db.rpc("admin_set_maintenance", { p_admin: pw, p_on: on, p_message: msg });
+    if (error) throw error;
+    return data === true;
+  },
+  async findPosts(pw, q) {
+    if (DEMO) {
+      const k = q.toLowerCase().replace(/\s+/g, "");
+      return demo.posts.filter(p => (p.nickname + p.author_handle + p.body).toLowerCase().replace(/\s+/g, "").includes(k))
+        .slice(0, 20).map(p => ({ id: p.id, nickname: p.nickname, author_handle: p.author_handle, body: p.body.slice(0, 80), created_at: p.created_at, approved: p.approved, hidden: !!p.hidden }));
+    }
+    const { data, error } = await db.rpc("admin_find_posts", { p_admin: pw, p_q: q });
+    if (error) throw error;
+    return data.ok ? data.posts : null;
+  },
+  async resetPostPw(pw, id, np) {
+    if (DEMO) { if (np.length < 4) throw new Error("비밀번호는 4자 이상이어야 해요"); const p = demo.posts.find(x => x.id === id); if (!p) return false; p.pw = np; return true; }
+    const { data, error } = await db.rpc("admin_reset_post_pw", { p_admin: pw, p_id: id, p_new: np });
     if (error) throw error;
     return data === true;
   },
@@ -1440,6 +1471,46 @@ $("#maintForm").addEventListener("submit", async e => {
     if (!turnOn) $("#maint-msg").value = "";
     await loadAdmin(); await load();
   } catch (err) { $("#adminErr").textContent = errMsg(err); }
+});
+
+let pwTargetPost = null;
+$("#pwFindForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!adminPw) return;
+  const q = $("#pwq").value.trim(); if (!q) return;
+  $("#pwResetMsg").textContent = ""; $("#pwResetForm").hidden = true; pwTargetPost = null;
+  try {
+    const list = await api.findPosts(adminPw, q);
+    if (!list) { $("#pwResetMsg").textContent = "관리자 비밀번호를 다시 확인해주세요"; return; }
+    $("#pwResults").innerHTML = list.length ? list.map(p => `<div class="pend" style="display:flex;gap:8px;align-items:center">
+        <div style="flex:1;min-width:0">
+          <b>${esc(p.nickname)}</b> <a href="https://x.com/${encodeURIComponent(p.author_handle)}" target="_blank" rel="noopener" style="color:var(--accent)">@${esc(p.author_handle)}</a>
+          <div class="meta">${fmtDate(p.created_at)} · ${p.hidden ? "숨김" : p.approved ? "게시 중" : "승인 대기"}</div>
+          <div class="hint" style="margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.body)}</div>
+        </div>
+        <button type="button" class="btn ghost sm" data-pwfor="${p.id}" data-pwnick="${esc(p.nickname)}" data-pwhandle="${esc(p.author_handle)}">선택</button>
+      </div>`).join("") : `<p class="hint">찾는 글이 없어요</p>`;
+  } catch (err) { $("#pwResetMsg").textContent = errMsg(err); }
+});
+$("#pwResults").addEventListener("click", e => {
+  const b = e.target.closest("[data-pwfor]"); if (!b) return;
+  pwTargetPost = Number(b.dataset.pwfor);
+  $("#pwTarget").textContent = `선택한 글: ${b.dataset.pwnick} (@${b.dataset.pwhandle})`;
+  $("#pwNew").value = ""; $("#pwResetMsg").textContent = "";
+  $("#pwResetForm").hidden = false; $("#pwNew").focus();
+});
+$("#pwResetForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!adminPw || !pwTargetPost) return;
+  const np = $("#pwNew").value;
+  if (np.length < 4) { $("#pwResetMsg").textContent = "비밀번호는 4자 이상이어야 해요"; return; }
+  if (!confirmTwice("pw" + pwTargetPost, "이 글의 비밀번호를 바꿔요. 한 번 더 누르면 바뀌어요", $("#pwResetMsg"))) return;
+  try {
+    if (await api.resetPostPw(adminPw, pwTargetPost, np)) {
+      $("#pwResetMsg").textContent = `바꿨어요! 새 비밀번호를 DM으로 알려주세요: ${np}`;
+      $("#pwResetForm").hidden = true; pwTargetPost = null;
+    } else $("#pwResetMsg").textContent = "바꾸지 못했어요. 다시 찾아서 시도해 주세요";
+  } catch (err) { $("#pwResetMsg").textContent = errMsg(err); }
 });
 
 function renderMergeTags() {
