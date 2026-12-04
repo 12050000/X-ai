@@ -296,6 +296,7 @@
 <dialog id="updDlg">
   <div class="dlg">
     <h2>업데이트 현황</h2>
+    <p class="lead">업데이트는 건의함에 들어온 의견만 반영합니다.</p>
     <ul class="upd" id="updList"></ul>
     <div class="actions"><button type="button" class="btn" data-close>확인</button></div>
   </div>
@@ -311,6 +312,7 @@
     <ol>
       <li>마음에 드는 글이 있다면 <b>내 아이디 남기기</b>를 눌러 X 아이디와 한마디를 남겨 주세요.</li>
       <li>남긴 아이디는 글쓴이만 볼 수 있으며, 글쓴이가 확인한 뒤 찾아갑니다.</li>
+      <li>보고 싶지 않은 단어가 있다면 검색창 아래 <b>🚫 제외하고 싶은 단어</b>에 등록해 주세요. 그 단어가 들어간 글은 내 화면에서만 숨겨지며, 다른 사람에게는 보이지 않습니다.</li>
     </ol>
 
     <h3>✏️ 글 올리기</h3>
@@ -429,6 +431,7 @@ const SUPABASE_KEY = "sb_publishable_N24NAVdiQpl84hrI4OTIZw_EKHXyqs8";   // anon
 
 /* ── 업데이트 현황: 새 소식은 맨 위에 한 줄씩 추가 ── */
 const UPDATES = [
+  { date: "2026년 12월 04일 22:00", text: "사진 첨부 기능 추가, 제외하고 싶은 단어 기능 추가" },
   { date: "2026년 12월 04일 20:00", text: "엥친소 베타 버전 오픈" },
 ];
 
