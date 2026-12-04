@@ -127,6 +127,12 @@
   .dlg{position:relative}
   .xclose{position:sticky;top:0;float:right;margin:-8px -8px 0 8px;width:34px;height:34px;border:0;border-radius:50%;background:var(--card);color:var(--sub);font-size:16px;z-index:2}
   .xclose:hover{background:#efebe4;color:var(--ink)}
+  .repnote{background:#f4f1ec;border-radius:12px;padding:12px 14px;font-size:13px;margin-bottom:4px}
+  .repnote > b{display:block;margin-bottom:6px;font-size:14px}
+  .repnote ul{margin:0 0 10px;padding-left:18px}
+  .repnote li{margin:3px 0}
+  .repcheck{display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer}
+  .repcheck input{width:18px;height:18px;margin:0}
   .quote{background:#f4f1ec;border-radius:8px;padding:8px 10px;font-size:13px;white-space:pre-wrap;word-break:break-word;margin:6px 0}
   .author{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
   .author summary{cursor:pointer;font-size:14px;color:var(--sub)}
@@ -368,7 +374,15 @@
   <form class="dlg" id="repForm">
     <button type="button" class="xclose" data-close aria-label="닫기">✕</button>
     <h2 id="repTitle">신고하기</h2>
-    <p class="lead">신고하면 바로 숨겨지고, 관리자가 확인한 뒤 이용을 제한해요. 신고한 사람은 알려지지 않아요.</p>
+    <div class="repnote">
+      <b>신고하기 전에 꼭 읽어 주십시오</b>
+      <ul>
+        <li>신고는 <b>사이트 안에서 욕설·괴롭힘·도배 등을 하는 사람</b>이거나 <b>AI 채팅 계정이 아닌 것 같은 사람</b>만 받습니다.</li>
+        <li>사이트 밖에서 생긴 일(다툼, 저격 등)은 관리자가 확인하거나 판단할 수 없으며, 개인 간의 불화를 반영하거나 중재해 드릴 수 없습니다.</li>
+      </ul>
+      <label class="repcheck"><input type="checkbox" id="rep-ok"> 위 내용을 확인했습니다</label>
+    </div>
+    <p class="lead" style="margin-top:12px">신고하면 관리자가 확인한 뒤 처리합니다. 신고한 사람은 알려지지 않습니다.</p>
     <div class="field"><label for="rep-reason">이유 (선택)</label><input type="text" id="rep-reason" maxlength="200" placeholder="예: 욕설, 사칭, 괴롭힘"></div>
     <div class="err" id="repErr"></div><div class="ok" id="repOk"></div>
     <div class="actions">
@@ -1343,11 +1357,14 @@ function openReport(kind, id, title) {
   reportTarget = { kind, id };
   $("#repTitle").textContent = title;
   $("#repForm").reset(); $("#repErr").textContent = ""; $("#repOk").textContent = "";
-  $("#repSubmit").disabled = false;
+  $("#repSubmit").disabled = true;   // 안내를 확인해야 신고 가능
   $("#repDlg").showModal();
+  $("#repDlg").scrollTop = 0;
 }
+$("#rep-ok").addEventListener("change", e => { $("#repSubmit").disabled = !e.target.checked; });
 $("#repForm").addEventListener("submit", async e => {
   e.preventDefault();
+  if (!$("#rep-ok").checked) { $("#repErr").textContent = "안내를 확인한 뒤 체크해 주세요"; return; }
   $("#repErr").textContent = "";
   const reason = $("#rep-reason").value.trim();
   $("#repSubmit").disabled = true;
