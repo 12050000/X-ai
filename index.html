@@ -46,6 +46,8 @@
   .nick{font-weight:700}
   .date{margin-left:auto;color:var(--sub);font-size:12px}
   .body{white-space:pre-wrap;word-break:break-word;margin:8px 0 10px}
+  .post .body.clamp{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:2px}
+  .bodymore{border:0;background:none;padding:0;margin:0 0 10px;color:var(--sub);font-size:13px}
   .pact{display:flex;align-items:center;gap:10px;margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)}
   .pact .sp{flex:1}
   .reply{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font-size:13px;color:var(--ink)}
@@ -453,6 +455,7 @@ let query = "";
 const PER_PAGE = 10;
 const MORE_LIMIT = 10;
 const expanded = { genre: false, platform: false };
+const openBodies = new Set();   // 더보기로 펼친 글
 let page = 1;
 let curPost = null;               // 지금 열린 창의 대상 글
 let editingId = null;             // 수정 중인 글 id (없으면 새 글)
@@ -925,7 +928,8 @@ function render() {
     ].map(([g, v, t]) => `<button class="chip" data-g="${g}" data-v="${esc(v)}">${esc(t)}</button>`).join("");
     return `<article class="post">
       <div class="phead"><span class="nick">${esc(p.nickname)}</span><span class="date">${fmtDate(p.created_at)}${p.edited_at ? " · 수정됨" : ""}</span></div>
-      <div class="body">${esc(p.body)}</div>
+      <div class="body ${openBodies.has(p.id) ? "" : "clamp"}" data-body="${p.id}">${esc(p.body)}</div>
+      <button type="button" class="bodymore" data-bodymore="${p.id}" hidden>${openBodies.has(p.id) ? "접기" : "더보기"}</button>
       ${p.image_path ? `<button class="pimg" data-zoom="${esc(imageUrl(p.image_path))}"><img src="${esc(imageUrl(p.image_path))}" alt="" loading="lazy"></button>` : ""}
       <div class="chips">${tags}</div>
       <div class="pact">
@@ -937,6 +941,12 @@ function render() {
       </div>
     </article>`;
   }).join("") : `<div class="empty">${posts.length ? "조건에 맞는 글이 없어요" : "아직 글이 없어요. 첫 글을 올려보세요!"}</div>`;
+  // 5줄 넘는 글만 더보기 버튼 보이기
+  document.querySelectorAll("[data-bodymore]").forEach(btn => {
+    const id = Number(btn.dataset.bodymore);
+    const el = document.querySelector(`[data-body="${id}"]`);
+    btn.hidden = !(openBodies.has(id) || el.scrollHeight > el.clientHeight + 2);
+  });
 }
 
 function renderComments(list, lastSeenId) {
@@ -1057,6 +1067,16 @@ document.addEventListener("click", async e => {
   const zoom = t.closest("[data-zoom]");
   if (zoom) { $("#zoomImg").src = zoom.dataset.zoom; $("#zoomDlg").showModal(); return; }
   if (t.closest("#zoomDlg")) { $("#zoomDlg").close(); return; }
+
+  const bm = t.closest("[data-bodymore]");
+  if (bm) {
+    const id = Number(bm.dataset.bodymore);
+    openBodies.has(id) ? openBodies.delete(id) : openBodies.add(id);
+    const el = document.querySelector(`[data-body="${id}"]`);
+    el.classList.toggle("clamp", !openBodies.has(id));
+    bm.textContent = openBodies.has(id) ? "접기" : "더보기";
+    return;
+  }
 
   const more = t.closest("[data-more]");
   if (more) { expanded[more.dataset.more] = !expanded[more.dataset.more]; render(); return; }
